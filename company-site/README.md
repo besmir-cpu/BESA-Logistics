@@ -1,6 +1,16 @@
 # BESA Logistics — independent company website
 
-## Current release — 30 October 2026
+## Current release — 30 November 2026
+
+The driver recruitment page now puts the confirmed £140.40 base day rate and the existing Netlify form together at the top. Email and experience are optional; the mobile number is the contact channel. A mobile application/WhatsApp bar remains available outside the form. The page is a single Aylesford job posting with matching visible and structured details; it does not claim guaranteed shifts, weekly earnings, an immediate start or separate Kent depots.
+
+First-party enquiry attribution captures only `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, a referring hostname and the landing path. Campaign details follow public driver links in the URL, without cookies, browser storage, page-view requests, advertising IDs or third-party analytics. The form identity, email field, honeypot, existing notification route and private office/onboarding are preserved. The privacy notice explains attribution. See `RECRUITMENT.md` for campaign links and how to compare actual starters with the owner-confirmed Indeed baseline.
+
+The `JobPosting` is first published on 30 November 2026. Keep its original `datePosted`; do not refresh the date just to affect rankings. When recruitment closes, remove its structured data or expire the actual posting. Eligibility for Google jobs does not guarantee inclusion or traffic.
+
+Release checks include mobile/desktop layout, native form validation, optional email, source attribution without arbitrary URL data, the no-JavaScript application and agreement between displayed job facts and structured data. Browser tests intercept submissions and do not send candidate records or WhatsApp messages.
+
+## Previous release — 30 October 2026
 
 The homepage now leads with BESA's name, official Amazon DSP role, Aylesford base and the confirmed driver offer. A separate `home.css` widens the homepage to a 1680px outer container while keeping the driver application and private office styling separate. Repeated values sections are condensed into the actual delivery process. The safety section describes expected standards for vehicle checks, responsible driving, fatigue/unsafe stops and reporting/learning; it does not claim accreditation, verified safety statistics or particular vehicle safety equipment. Owner-approved testimonials remain unchanged. Industry references and release evidence are recorded with the release outputs; no competitor text or imagery was copied.
 

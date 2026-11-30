@@ -36,6 +36,7 @@ jobs:
       - name: Validate first-party scripts and copy
         run: |
           node --check company-site/site.js
+          node --check company-site/recruitment.js
           node --check company-site/site-config.js
           node --test tests/company-site.test.mjs
           npm run build

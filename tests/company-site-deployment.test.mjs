@@ -26,3 +26,18 @@ test('office and onboarding are first-party static files with matching headers',
  assert.match(read('dist/company-site/_headers'),/frame-ancestors 'none'/);
  assert.ok(statSync('dist/company-site/office/vendor/exceljs.min.js').size>100000);
 });
+
+test('driver job data agrees with the visible pay, location and publication date',()=>{
+ const drivers=read('dist/company-site/drivers/index.html');
+ const job=JSON.parse(drivers.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+ const visibleRate=Number(drivers.match(/class="driver-rate"><strong>£([0-9.]+)/)[1]);
+ assert.equal(job.baseSalary.value.value,visibleRate);
+ assert.equal(job.baseSalary.value.unitText,'DAY');assert.equal(job.employmentType,'CONTRACTOR');
+ assert.ok(drivers.includes(job.jobLocation.address.addressLocality));
+ assert.ok(drivers.includes('datetime="'+job.datePosted+'"'));
+ assert.equal(job.url,'https://besalogistics.co.uk/drivers/');
+ assert.doesNotMatch(drivers,/noindex/);assert.doesNotMatch(html,/"@type":"JobPosting"/);
+ assert.match(drivers,/name="driver-application"/);assert.match(drivers,/action="\/drivers\/thanks\/"/);
+ for(const asset of ['recruitment.css','recruitment.js'])assert.ok(statSync('dist/company-site/'+asset).size>0);
+ assert.match(read('dist/company-site/drivers/thanks/index.html'),/noindex/);
+});
