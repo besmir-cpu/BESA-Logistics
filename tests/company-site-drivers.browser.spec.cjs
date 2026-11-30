@@ -36,7 +36,7 @@ test('driver interest validates required details and posts only to its own form 
  await page.locator('.driver-interest-form button').click();expect(submitted).toBeUndefined();
  await page.locator('#driver-privacy').check();await page.locator('.driver-interest-form button').click();
  await expect(page).toHaveURL(new URL('thanks/',drivers).href);await expect(page.getByRole('heading',{level:1})).toHaveText('Thanks for getting in touch.');
- expect(submitted.get('form-name')).toBe('driver-application');expect(submitted.get('email')).toBe('');expect(submitted.get('contact-preference')).toBe('WhatsApp');expect(submitted.get('postcode-area')).toBe('ME20');expect(submitted.get('privacy-notice-read')).toBe('yes');
+ expect(submitted.get('form-name')).toBe('driver-application');expect(submitted.get('subject')).toContain('BESA website validation test — 07700 900123');expect(submitted.get('mobile')).toBe('07700 900123');expect(submitted.get('whatsapp-contact')).toBe('https://wa.me/447700900123');expect(submitted.get('email')).toBe('');expect(submitted.get('contact-preference')).toBe('WhatsApp');expect(submitted.get('postcode-area')).toBe('ME20');expect(submitted.get('privacy-notice-read')).toBe('yes');
  expect([...submitted.keys()]).not.toContain('password');expect(submitted.get('landing-path')).toContain('/drivers/');
 });
 
@@ -66,6 +66,7 @@ test('optional email and experience can be included and invalid phone is rejecte
  await page.locator('#driver-start').selectOption({label:'Within two weeks'});await page.locator('#driver-privacy').check();
  expect(await page.locator('form[name="driver-application"]').evaluate(form=>form.checkValidity())).toBe(false);
  await page.locator('#driver-mobile').fill('+44 7700 900123');
+ await expect(page.locator('input[name="whatsapp-contact"]')).toHaveValue('https://wa.me/447700900123');
  await page.locator('.application-extra summary').click();await page.locator('#driver-email').fill('optional@example.test');
  await page.locator('#driver-source').selectOption({label:'Recommended by someone'});
  expect(await page.locator('form[name="driver-application"]').evaluate(form=>form.checkValidity())).toBe(true);
@@ -80,5 +81,5 @@ test('the initial application still works with JavaScript disabled',async({brows
  await page.goto(drivers);await page.locator('#driver-name').fill('BESA no-JS validation test');await page.locator('#driver-mobile').fill('07700 900123');
  await page.locator('#driver-postcode').fill('ME20');await page.locator('#driver-start').selectOption({label:'Within two weeks'});await page.locator('#driver-privacy').check();
  await page.locator('.driver-interest-form button').click();await expect(page).toHaveURL(new URL('thanks/',drivers).href);
- expect(submitted.get('form-name')).toBe('driver-application');await context.close();
+ expect(submitted.get('form-name')).toBe('driver-application');expect(submitted.get('mobile')).toBe('07700 900123');await context.close();
 });

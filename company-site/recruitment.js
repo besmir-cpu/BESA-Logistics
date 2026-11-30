@@ -34,8 +34,24 @@
     form.elements.namedItem('landing-path').value = landingPath;
     const button = form.querySelector('button[type="submit"]');
     const label = button.textContent;
-    form.addEventListener('submit', () => { button.disabled = true; button.textContent = 'Sending your details…'; button.setAttribute('aria-busy', 'true'); });
-    window.addEventListener('pageshow', () => { button.disabled = false; button.textContent = label; button.removeAttribute('aria-busy'); });
+    const notificationSubject = form.elements.namedItem('subject');
+    const whatsappContact = form.elements.namedItem('whatsapp-contact');
+    const contactText = value => String(value || '').replace(/\s+/g, ' ').trim().slice(0, 100);
+    function updateNotificationContact() {
+      const name = contactText(form.elements.namedItem('name').value);
+      const mobile = contactText(form.elements.namedItem('mobile').value).slice(0, 25);
+      notificationSubject.value = ['BESA driver application', name, mobile].filter(Boolean).join(' — ');
+      let digits = mobile.replace(/\D/g, '');
+      if (digits.startsWith('00')) digits = digits.slice(2);
+      else if (digits.startsWith('0') && digits.length === 11) digits = '44' + digits.slice(1);
+      else if (!mobile.startsWith('+') && !/^44\d{10}$/.test(digits)) digits = '';
+      if (whatsappContact) whatsappContact.value = /^\d{8,15}$/.test(digits) ? 'https://wa.me/' + digits : '';
+    }
+    form.addEventListener('input', updateNotificationContact);
+    form.addEventListener('change', updateNotificationContact);
+    form.addEventListener('submit', () => { updateNotificationContact(); button.disabled = true; button.textContent = 'Sending your details…'; button.setAttribute('aria-busy', 'true'); });
+    window.addEventListener('pageshow', () => { updateNotificationContact(); button.disabled = false; button.textContent = label; button.removeAttribute('aria-busy'); });
+    updateNotificationContact();
   }
 
   const source = campaign.get('utm_source');

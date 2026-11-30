@@ -3,7 +3,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101d38">
   <title>Delivery Driver Jobs in Aylesford, Kent | £140.40 a day | BESA</title><meta name="description" content="Apply directly for self-employed delivery driver jobs with BESA in Aylesford, Kent. £140.40 base day rate, van, delivery fuel and vehicle insurance included. Paid training."><meta name="robots" content="noindex,nofollow">
   <link rel="icon" type="image/svg+xml" href="../favicon.svg"><link rel="stylesheet" href="../styles.css?v=6">
-  <link rel="stylesheet" href="../recruitment.css?v=1"><script defer src="../recruitment.js?v=1"></script>
+  <link rel="stylesheet" href="../recruitment.css?v=1"><script defer src="../recruitment.js?v=2"></script>
   <script defer src="../site-config.js?v=5"></script><script defer src="../site.js?v=4"></script>
   <meta property="og:type" content="website">
   <meta property="og:title" content="Delivery driver jobs in Aylesford | BESA Logistics">
@@ -48,14 +48,15 @@
         <figure class="delivery-photo driver-hero-photo"><img src="../images/besa-prime-van-rear-768.jpg" width="768" height="512" alt="Illustrative Amazon delivery van"><figcaption>A van is provided for your BESA delivery work. Photograph is illustrative.</figcaption></figure>
       </div>
       <form id="apply" class="driver-interest-form" name="driver-application" method="POST" action="/drivers/thanks/" data-netlify="true" netlify-honeypot="bot-field" aria-label="Driver interest form">
-        <input type="hidden" name="form-name" value="driver-application"><input type="hidden" name="subject" value="BESA driver interest — %{submissionId}">
+        <input type="hidden" name="form-name" value="driver-application"><input type="hidden" name="subject" value="BESA driver application">
         <input type="hidden" name="contact-preference" value="WhatsApp">
         <input type="hidden" name="utm_source"><input type="hidden" name="utm_medium"><input type="hidden" name="utm_campaign"><input type="hidden" name="utm_content"><input type="hidden" name="referrer-host"><input type="hidden" name="landing-path">
         <p class="honeypot"><label>Do not fill this in: <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
         <h2>Apply to drive with BESA</h2><p class="form-intro">Leave your details and the team will get in touch. No CV or account needed for this first step. Fields marked * are required.</p>
-        <label for="driver-name">Full name *<input id="driver-name" name="name" autocomplete="name" required maxlength="100"></label>
+        <label for="driver-name">Full name *<input id="driver-name" name="name" type="text" autocomplete="name" required maxlength="100"></label>
         <label for="driver-mobile">Mobile number for WhatsApp *<input id="driver-mobile" name="mobile" type="tel" autocomplete="tel" inputmode="tel" required minlength="8" maxlength="25" pattern="[+0-9\s\(\)\-]{8,25}" title="Enter a mobile number using digits, spaces or an international dialling code."></label>
-        <div class="driver-form-pair"><label for="driver-postcode">Home postcode area *<input id="driver-postcode" name="postcode-area" autocomplete="postal-code" placeholder="For example, ME20" required maxlength="10"></label><label for="driver-start">When could you start? *<select id="driver-start" name="start-availability" required><option value="">Please select</option><option>As soon as possible</option><option>Within two weeks</option><option>Within a month</option><option>I’d like to discuss</option></select></label></div>
+        <input type="hidden" name="whatsapp-contact">
+      <div class="driver-form-pair"><label for="driver-postcode">Home postcode area *<input id="driver-postcode" name="postcode-area" type="text" autocomplete="postal-code" placeholder="For example, ME20" required maxlength="10"></label><label for="driver-start">When could you start? *<select id="driver-start" name="start-availability" required><option value="">Please select</option><option>As soon as possible</option><option>Within two weeks</option><option>Within a month</option><option>I’d like to discuss</option></select></label></div>
         <details class="application-extra"><summary>Add email or delivery experience (optional)</summary>
           <label for="driver-email">Email address <span class="field-optional">(optional)</span><input id="driver-email" name="email" type="email" autocomplete="email" maxlength="180"></label>
           <label for="driver-source">How did you hear about BESA? <span class="field-optional">(optional)</span><select id="driver-source" name="heard-about"><option value="">Please select</option><option>Google search</option><option>Facebook or Instagram</option><option>Recommended by someone</option><option>A BESA van or QR code</option><option>Indeed</option><option>Another website</option><option>Other</option></select></label>
