@@ -1,0 +1,81 @@
+/* Public driver recruitment. Scoped to keep the office and onboarding separate. */
+.recruitment-page { font-size:1rem; }
+.recruitment-page .driver-hero { padding-block:2.5rem; }
+.recruitment-page .driver-hero-grid { grid-template-columns:1fr 1fr; align-items:start; gap:clamp(2rem,5vw,5rem); }
+.recruitment-page .driver-hero h1 { font-size:clamp(2.25rem,4vw,3.75rem); margin-bottom:1.25rem; }
+.recruitment-page .driver-hero .eyebrow { font-size:.875rem; letter-spacing:.06em; line-height:1.5; margin-bottom:1rem; }
+.recruitment-page .driver-hero .driver-hero-intro { font-size:1.0625rem; line-height:1.65; margin-bottom:1rem; }
+.recruitment-page .driver-rate { margin:1.25rem 0; padding:1rem 0; }
+.recruitment-page .driver-rate strong { font-size:2.75rem; }
+.recruitment-page .driver-rate span { font-size:.875rem; line-height:1.5; }
+.recruitment-page .hero-actions .button { font-size:.9375rem; min-height:3rem; }
+.recruitment-page .offer-checks { display:flex; flex-wrap:wrap; gap:.5rem 1rem; list-style:none; padding:0; margin:1.25rem 0; color:#e4f8f3; }
+.recruitment-page .offer-checks li { font-size:1rem; line-height:1.5; }
+.recruitment-page .offer-checks li::before { content:'✓'; color:#53dfc4; margin-right:.375rem; }
+.recruitment-page .driver-hero .driver-terms { font-size:.875rem; line-height:1.6; color:#d1dce5; margin:1rem 0; }
+.recruitment-page .driver-hero-photo { margin-top:1.75rem; max-width:35rem; }
+.recruitment-page .driver-hero-photo img { aspect-ratio:3/2; width:100%; object-fit:cover; }
+.recruitment-page .driver-hero-photo figcaption { font-size:.875rem; line-height:1.5; padding:.75rem; }
+.recruitment-page .driver-interest-form { background:#fff; color:#172441; box-shadow:0 1rem 3rem #00132629; scroll-margin-top:1rem; padding:clamp(1.25rem,3vw,2rem); }
+.recruitment-page .driver-interest-form h2 { font-size:1.75rem; line-height:1.2; margin:0 0 .5rem; letter-spacing:-.025em; }
+.recruitment-page .driver-interest-form label { font-size:.9375rem; line-height:1.5; }
+.recruitment-page .form-intro { font-size:1rem; line-height:1.6; margin:0 0 1.25rem; }
+.recruitment-page .driver-interest-form input,
+.recruitment-page .driver-interest-form select,
+.recruitment-page .driver-interest-form textarea { font-size:1rem; min-height:3rem; border-radius:.375rem; }
+.recruitment-page .driver-form-pair { gap:1rem; }
+.recruitment-page .driver-interest-form .form-note,
+.recruitment-page .driver-interest-form .checkbox-label,
+.recruitment-page .field-optional { font-size:.875rem; line-height:1.6; }
+.recruitment-page .driver-interest-form .checkbox-label { margin:1rem 0; }
+.recruitment-page .driver-interest-form .checkbox-label input { min-height:1.125rem; width:1.125rem; flex-basis:1.125rem; }
+.recruitment-page .driver-interest-form button { font-size:1rem; min-height:3.25rem; cursor:pointer; }
+.recruitment-page .driver-interest-form button:disabled { opacity:.7; cursor:wait; }
+.recruitment-page .application-extra { border-block:1px solid #dce4ec; margin:.25rem 0 1rem; }
+.recruitment-page .application-extra summary { font-size:.9375rem; font-weight:650; padding:1rem 0; cursor:pointer; }
+.recruitment-page .application-extra[open] summary { margin-bottom:.5rem; }
+.recruitment-page .form-alternative { margin:1rem 0 0; font-size:.9375rem; text-align:center; }
+.recruitment-page .form-alternative a { color:#126c71; text-decoration:underline; text-underline-offset:3px; }
+.recruitment-page .driver-next { background:#eef4f6; padding-block:3rem; }
+.recruitment-page .driver-next h2 { font-size:2rem; margin-bottom:1.5rem; }
+.recruitment-page .application-steps { display:grid; grid-template-columns:repeat(3,1fr); gap:2rem; margin:0; }
+.recruitment-page .application-steps li { padding:0; }
+.recruitment-page .application-steps li::before { display:none; }
+.recruitment-page .application-steps strong { font-size:1.0625rem; }
+.recruitment-page .application-steps span { font-size:1rem; line-height:1.7; }
+.recruitment-page .driver-benefits .section-head p,
+.recruitment-page .benefit-card p,
+.recruitment-page .driver-story p,
+.recruitment-page .faq-list p { font-size:1rem; line-height:1.75; }
+.recruitment-page .benefit-card h3 { font-size:1.25rem; }
+.recruitment-page .benefit-card>span { display:none; }
+.recruitment-page .section-note { font-size:.875rem; line-height:1.7; }
+.recruitment-page .faq-list summary { font-size:1.0625rem; min-height:3rem; }
+.recruitment-page .recruitment-location { font-size:1rem; line-height:1.75; max-width:48rem; margin-top:2rem; }
+.recruitment-page .recruitment-location a { color:#126c71; text-decoration:underline; }
+.recruitment-page .vacancy-date { font-size:.875rem; color:#526079; margin-top:1.5rem; }
+.recruitment-mobile-actions { display:none; }
+.recruitment-page .button span[aria-hidden],.recruitment-page .text-link span[aria-hidden] { display:none; }
+@media(max-width:1000px) { .recruitment-page .driver-form-pair { grid-template-columns:1fr; gap:0; } }
+@media(max-width:800px) {
+  .recruitment-page .driver-hero-grid { grid-template-columns:1fr; gap:1.75rem; }
+  .recruitment-page .driver-hero-photo { display:none; }
+  .recruitment-page .driver-hero { padding-block:2rem; }
+  .recruitment-page .application-steps { grid-template-columns:1fr; gap:1.5rem; }
+  .recruitment-page { padding-bottom:5.5rem; }
+  .recruitment-mobile-actions { display:flex; position:fixed; inset:auto 0 0; z-index:30; gap:.75rem; padding:.75rem max(1rem,env(safe-area-inset-right)) max(.75rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left)); background:#fff; border-top:1px solid #c7d8de; box-shadow:0 -.25rem 1rem #11243812; }
+  .recruitment-mobile-actions[hidden] { display:none; }
+  .recruitment-mobile-actions a { display:flex; align-items:center; justify-content:center; flex:1; min-height:3rem; padding:.5rem; font-size:1rem; font-weight:700; text-align:center; color:#123d4b; border:1px solid #123d4b; border-radius:.375rem; }
+  .recruitment-mobile-actions a:first-child { background:#123d4b; color:#fff; }
+}
+@media(max-width:560px) {
+  .recruitment-page .driver-hero { padding-top:1.5rem; }
+  .recruitment-page .driver-hero h1 { font-size:2rem; line-height:1.12; }
+  .recruitment-page .driver-hero .driver-hero-intro { font-size:1rem; line-height:1.6; }
+  .recruitment-page .driver-rate strong { font-size:2.25rem; }
+  .recruitment-page .driver-hero .hero-actions { flex-wrap:nowrap; gap:.625rem; }
+  .recruitment-page .driver-hero .hero-actions .button { flex:1; padding:.75rem .5rem; min-width:0; font-size:.9375rem; }
+  .recruitment-page .driver-hero .driver-terms { margin-bottom:0; }
+  .recruitment-page .offer-checks { gap:.375rem .875rem; margin:1rem 0; }
+  .recruitment-page .offer-checks li { font-size:.9375rem; }
+}
