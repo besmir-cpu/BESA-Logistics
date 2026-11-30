@@ -27,20 +27,21 @@
     link.href = target.href;
   });
 
-  const form = document.querySelector('form[name="driver-application"]');
-  if (form) {
-    for (const [key, value] of campaign) if (form.elements.namedItem(key)) form.elements.namedItem(key).value = value;
-    form.elements.namedItem('referrer-host').value = referrerHost;
-    form.elements.namedItem('landing-path').value = landingPath;
-    const button = form.querySelector('button[type="submit"]');
-    const label = button.textContent;
+  function configureNotificationContact(form, subjectPrefix) {
     const notificationSubject = form.elements.namedItem('subject');
     const whatsappContact = form.elements.namedItem('whatsapp-contact');
+    const interest = form.elements.namedItem('interest');
+    const mobileField = form.elements.namedItem('mobile');
+    const mobileRequirement = form.querySelector('[data-mobile-requirement]');
     const contactText = value => String(value || '').replace(/\s+/g, ' ').trim().slice(0, 100);
     function updateNotificationContact() {
       const name = contactText(form.elements.namedItem('name').value);
-      const mobile = contactText(form.elements.namedItem('mobile').value).slice(0, 25);
-      notificationSubject.value = ['BESA driver application', name, mobile].filter(Boolean).join(' — ');
+      const mobile = contactText(mobileField.value).slice(0, 25);
+      notificationSubject.value = [subjectPrefix, name, mobile].filter(Boolean).join(' — ');
+      if (interest) {
+        mobileField.required = interest.value === 'Driver opportunities';
+        if (mobileRequirement) mobileRequirement.textContent = mobileField.required ? '(required)' : '(optional)';
+      }
       let digits = mobile.replace(/\D/g, '');
       if (digits.startsWith('00')) digits = digits.slice(2);
       else if (digits.startsWith('0') && digits.length === 11) digits = '44' + digits.slice(1);
@@ -49,9 +50,24 @@
     }
     form.addEventListener('input', updateNotificationContact);
     form.addEventListener('change', updateNotificationContact);
-    form.addEventListener('submit', () => { updateNotificationContact(); button.disabled = true; button.textContent = 'Sending your details…'; button.setAttribute('aria-busy', 'true'); });
-    window.addEventListener('pageshow', () => { updateNotificationContact(); button.disabled = false; button.textContent = label; button.removeAttribute('aria-busy'); });
+    form.addEventListener('submit', updateNotificationContact);
+    window.addEventListener('pageshow', updateNotificationContact);
     updateNotificationContact();
+  }
+
+  const enquiryForm = document.querySelector('form[name="besa-contact"]');
+  if (enquiryForm) configureNotificationContact(enquiryForm, 'BESA website enquiry');
+
+  const form = document.querySelector('form[name="driver-application"]');
+  if (form) {
+    for (const [key, value] of campaign) if (form.elements.namedItem(key)) form.elements.namedItem(key).value = value;
+    form.elements.namedItem('referrer-host').value = referrerHost;
+    form.elements.namedItem('landing-path').value = landingPath;
+    configureNotificationContact(form, 'BESA driver application');
+    const button = form.querySelector('button[type="submit"]');
+    const label = button.textContent;
+    form.addEventListener('submit', () => { button.disabled = true; button.textContent = 'Sending your details…'; button.setAttribute('aria-busy', 'true'); });
+    window.addEventListener('pageshow', () => { button.disabled = false; button.textContent = label; button.removeAttribute('aria-busy'); });
   }
 
   const source = campaign.get('utm_source');

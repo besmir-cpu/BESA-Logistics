@@ -2,7 +2,7 @@
 
 ## Current release — 30 November 2026
 
-Driver notification emails now include the applicant’s name and mobile number directly in the subject. A derived WhatsApp contact link is included in the submission details for recognised UK and explicit international formats. The existing `mobile` field is preserved, including for no-JavaScript submissions; the recipient remains `info@besalogistics.org`. No applicant contact data is stored in source code.
+Driver notification emails now include the applicant’s name and mobile number directly in the subject. A derived WhatsApp contact link is included in the submission details for recognised UK and explicit international formats. The general enquiry form also collects a mobile number, required when JavaScript is available and the visitor selects Driver opportunities, otherwise optional. Both forms include the number in their notification details; the driver form also requires it without JavaScript. The existing form identities and recipient `info@besalogistics.org` are preserved. No applicant contact data is stored in source code.
 
 The driver recruitment page now puts the confirmed £140.40 base day rate and the existing Netlify form together at the top. Email and experience are optional; the mobile number is the contact channel. A mobile application/WhatsApp bar remains available outside the form. The page is a single Aylesford job posting with matching visible and structured details; it does not claim guaranteed shifts, weekly earnings, an immediate start or separate Kent depots.
 
