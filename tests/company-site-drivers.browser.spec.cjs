@@ -13,9 +13,12 @@ for(const width of [360,768,1440])test(`driver page, confirmed offer and contact
   await apply.click();
   await expect(page).toHaveURL(/#apply$/);
   await expect(page.getByRole('form',{name:'Driver interest form'})).toBeInViewport();
+  await expect(page.locator('.recruitment-mobile-actions')).toBeHidden();
  }
  for(const label of ['Modern 2026 automatic vans','No vehicle insurance costs','No delivery fuel costs','Paid training','A friendly, supportive team','Free accountancy benefits'])await expect(page.getByRole('heading',{name:label,exact:true})).toBeVisible();
- for(const img of await page.locator('.delivery-photo img').all()){await img.scrollIntoViewIfNeeded();await expect.poll(()=>img.evaluate(e=>e.complete&&e.naturalWidth>0)).toBe(true);}
+ if(width<=800)await expect(page.locator('.driver-hero-photo')).toBeHidden();else await expect(page.locator('.driver-hero-photo')).toBeVisible();
+ await expect(page.locator('.driver-story-photo')).toBeVisible();
+ for(const img of await page.locator('.delivery-photo img').all()){if(!await img.isVisible())continue;await img.scrollIntoViewIfNeeded();await expect.poll(()=>img.evaluate(e=>e.complete&&e.naturalWidth>0)).toBe(true);}
  await expect(page.locator('form[name="driver-application"]')).toBeVisible();
  expect(await page.locator('input[type="file"]').count()).toBe(0);
  await expect(page.locator('.application-contact a').first()).toHaveAttribute('href',/^https:\/\/wa\.me\/447477177362\?text=/);
