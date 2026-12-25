@@ -29,4 +29,4 @@
 .p-table td>.p-pill{margin-left:7px}.p-table td>.p-pill:first-child{margin-left:0}
 .p-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}.p-grid .p-card{margin:0}.p-grid .p-list li{padding:8px 0}
 @media(max-width:560px){.p-grid{gap:12px}}
-.p-dialog a.p-button{display:inline-flex;align-items:center;font-weight:700;border-radius:9px;min-height:42px;padding:8px 15px;background:#4858d9;color:#fff;text-decoration:none}
+.p-dialog a.p-button,.p-shell a.p-button{display:inline-flex;align-items:center;font-weight:700;border-radius:9px;min-height:42px;padding:8px 15px;background:#4858d9;color:#fff;text-decoration:none}

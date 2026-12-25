@@ -32,7 +32,7 @@ Not built: automatic DVLA or right-to-work checks, importing drivers from SAM, m
 
 Test drivers: "Add test driver" on the Drivers page. They are marked TEST, use TEST- document numbers and are always left out of the bank file. Until an email sender (SMTP) is set up in Supabase, use "Get sign-in code" on the test driver's page. Codes cannot be shown for real drivers.
 
-Different on purpose: no VAT pot (VAT is paid to the driver), pay shown at £137.70 a route without a van rental line. The £15 weekly admin fee is kept, and like SAM it is taken after the minimum wage check. A non-VAT driver gets a payment statement. A VAT-registered driver gets a self-billed VAT invoice, only with a current signed self-billing agreement and a verified VAT number.
+Different on purpose: no VAT pot (VAT is paid to the driver), pay shown at £137.70 a route without a van rental line. The £15 weekly admin fee is kept, and like SAM it is taken after the minimum wage check. A non-VAT driver gets an invoice with no VAT. A VAT-registered driver gets a self-billed VAT invoice, only with a current signed self-billing agreement and a verified VAT number.
 
 ## Inviting a driver
 
@@ -48,6 +48,12 @@ The older `/onboarding/` form no longer issues links. What it stored is kept.
 
 Drivers read each published agreement on the page and tap Sign here once. Their name, a signature made from it, the time and the exact file (SHA-256) are kept, and the next document opens. A signed copy is the published file with a signature page added, made when it is opened. Agreements can be added as PDFs or one ZIP, then published together. The agreement files themselves are kept out of this repository.
 
+## Weekly invoices
+
+Invoices, Load pay sheet. Paste the finished week from Google Sheets, or choose the Excel file and week. Each row must add up to Invoice pay, the start date must be a Sunday, and a sheet still marked DRAFT is refused. Drivers are matched by Pay name. The NI column is never read or sent. The database adds the admin fee and VAT, checks the minimum wage and creates everything or nothing. Van damage and route deductions use an open entry in the deductions register, or are added to it. Then: Approve, Publish and tell drivers, Download bank file, Mark as paid.
+
+`besa-notify` emails each driver once, with a private link that opens their invoices (7 days, works once). It needs the function secrets `MAIL_USER` and `MAIL_PASSWORD` (for Google Workspace, an app password) and optionally `MAIL_HOST`. Until they are set, use the WhatsApp message for the group or Send link to driver on one invoice.
+
 ## Go-live order
 
 1. Make the GitHub repository private before real drivers are added. Until then encrypted backups can be downloaded by other GitHub users.
@@ -57,8 +63,8 @@ Drivers read each published agreement on the page and tap Sign here once. Their 
    Also check signed-in users cannot run functions they should not:
    `select p.oid::regprocedure from pg_proc p where p.pronamespace='public'::regnamespace and p.prosecdef and has_function_privilege('authenticated',p.oid,'execute');`
    Checked on the live database on 25 December 2026: every rule needs an administrator.
-4. Apply `20261225103000_document_log_mfa_payroll_drafts.sql`, `20261225120000_driver_platform.sql` and `20261225130000_driver_operations.sql` , `20261225140000_driver_extras.sql`, `20261225160000_driver_invites.sql`, `20261225180000_application_questions.sql` and `20261225200000_two_part_onboarding.sql`.
-5. Deploy the functions `besa-candidate-intake` and `besa-driver-account`.
+4. Apply `20261225103000_document_log_mfa_payroll_drafts.sql`, `20261225120000_driver_platform.sql` and `20261225130000_driver_operations.sql` , `20261225140000_driver_extras.sql`, `20261225160000_driver_invites.sql`, `20261225180000_application_questions.sql`, `20261225200000_two_part_onboarding.sql` and `20261225210000_pay_sheet_invoices.sql`.
+5. Deploy the functions `besa-candidate-intake`, `besa-driver-account`, `besa-driver-invite` and `besa-notify`.
 6. In Supabase: turn off public sign-ups, add `https://besalogistics.co.uk/portal/` as a redirect address, set up an email sender (SMTP), and put `{{ .Token }}` in the sign-in email so it contains the code.
 7. Deploy the website. In Settings, check the company details.
 8. Upload BESA's own approved agreements, including the self-billing agreement.
