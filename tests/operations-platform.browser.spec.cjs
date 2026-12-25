@@ -17,6 +17,7 @@ async function setup(page){
       }};
   });return errors;
 }
+async function tab(page,name,panel){await page.locator('.shell-tabs').getByText(name,{exact:true}).click();await expect(page.locator(panel)).toBeVisible();}
 async function unsaved(page){return page.evaluate(()=>{const event=new Event('beforeunload',{cancelable:true});dispatchEvent(event);return event.defaultPrevented;});}
 async function load(page){await page.getByRole('button',{name:'Load saved',exact:true}).click();await expect(page.locator('.besa-draft-message')).toContainText('No saved draft exists');}
 async function save(page){page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Save securely',exact:true}).click();await expect(page.locator('.besa-draft-message')).toContainText('Secure version');}
@@ -29,7 +30,7 @@ test('empty planners add real register rows without fictitious shifts or verifie
   await page.locator('#load-driver-register').click();await expect(page.locator('#sheet-body tr.driver-row')).toHaveCount(1);
   expect(await page.evaluate(()=>window.besaDraftAPI.snapshot().shifts)).toEqual([]);
   await load(page);await save(page);expect(await unsaved(page)).toBe(false);
-  await page.locator('.shell-tabs').getByText('Van allocation').click();expect(await page.evaluate(()=>window.besaDraftAPI.snapshot().rows)).toEqual([]);
+  await tab(page,'Van allocation','#vans-tab-panel');expect(await page.evaluate(()=>window.besaDraftAPI.snapshot().rows)).toEqual([]);
   await expect(page.getByRole('button',{name:'Save securely',exact:true})).toBeDisabled();
   await page.locator('#load-van-register').click();
   const payload=await page.evaluate(()=>window.besaDraftAPI.snapshot());
@@ -43,7 +44,7 @@ test('manual planning rows can be securely saved without a workbook import',asyn
   await setup(page);await page.goto(base+'rota.html');await page.locator('#add-driver').click();
   await page.locator('#new-driver-name').fill('Synthetic Manual Driver');await page.locator('#driver-licence-manual').check();
   await page.locator('#driver-form button[type="submit"]').click();await load(page);await save(page);
-  await page.locator('.shell-tabs').getByText('Van allocation').click();await page.locator('#van-add').click();await page.locator('#van-new-reg').fill('SYNTH02');
+  await tab(page,'Van allocation','#vans-tab-panel');await page.locator('#van-add').click();await page.locator('#van-new-reg').fill('SYNTH02');
   await page.locator('#van-add-form button[type="submit"]').click();await load(page);await save(page);
   expect(await page.evaluate(()=>window.__saved[1].p_payload.rows[0].cells[0])).toBe('SYNTH02');
 });
@@ -52,9 +53,9 @@ test('delayed loads cannot restore into another tab or erase edits made while lo
   await setup(page);await page.goto(base+'rota.html');
   await page.evaluate(()=>{window.__defer=true;window.__draft={version:1,updated_at:new Date().toISOString(),payload:{schema:1,start:'2026-10-18',drivers:[],shifts:[],daily:[],calendar:[]}}});
   await page.getByRole('button',{name:'Load saved',exact:true}).click();await page.waitForFunction(()=>window.__release);
-  await page.locator('.shell-tabs').getByText('Van allocation').click();await expect(page.locator('#vans-tab-panel')).toBeVisible();await page.evaluate(()=>{window.__release();window.__release=null;});
+  await tab(page,'Van allocation','#vans-tab-panel');await page.evaluate(()=>{window.__release();window.__release=null;});
   await expect(page.getByRole('button',{name:'Load saved',exact:true})).toBeEnabled();
-  await page.locator('.shell-tabs').getByText('Rota',{exact:true}).click();await expect(page.locator('.besa-draft-message')).toContainText('Nothing was replaced');
+  await tab(page,'Rota','#rota-tab-panel');await expect(page.locator('.besa-draft-message')).toContainText('Nothing was replaced');
   await page.getByRole('button',{name:'Load saved',exact:true}).click();await page.waitForFunction(()=>window.__release);
   await page.locator('#load-driver-register').click();await page.evaluate(()=>{window.__release();window.__release=null;});
   await expect(page.locator('.besa-draft-message')).toContainText('Nothing was replaced');
@@ -122,7 +123,7 @@ test('van CSV retains assignments outside the visible dates and refuses a trunca
 test('malformed planning snapshots are rejected before changing existing rows',async({page})=>{
   await setup(page);await page.goto(base+'rota.html');await page.locator('#load-driver-register').click();
   const preserved=await page.evaluate(()=>{const before=window.besaDraftAPI.snapshot();try{window.besaDraftAPI.restore({...before,start:'2027-02-31',drivers:[null]});}catch{}return JSON.stringify(before)===JSON.stringify(window.besaDraftAPI.snapshot());});expect(preserved).toBe(true);
-  await page.locator('.shell-tabs').getByText('Van allocation').click();await page.locator('#load-van-register').click();
+  await tab(page,'Van allocation','#vans-tab-panel');await page.locator('#load-van-register').click();
   const vans=await page.evaluate(()=>{const before=window.besaDraftAPI.snapshot();try{window.besaDraftAPI.restore({...before,start:'2027-01-03',rows:[{id:'bad',cells:null}]});}catch{}return JSON.stringify(before)===JSON.stringify(window.besaDraftAPI.snapshot());});expect(vans).toBe(true);
 });
 
