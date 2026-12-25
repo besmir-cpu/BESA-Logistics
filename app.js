@@ -1,36 +1,32 @@
 'use strict';
 (() => {
   const $ = id => document.getElementById(id);
-  const state = { session: null, vehicles: [], drivers: [], activity: [], ready: false, page: 'dashboard', edit: null, generation: 0, busy: false };
+  const state = { session: null, vehicles: [], activity: [], ready: false, page: 'dashboard', edit: null, generation: 0, busy: false };
   const vehicleStatuses = ['Active', 'Needs review', 'In maintenance', 'Off hire', 'SORN', 'Personal', 'Archived'];
-  const driverStatuses = ['Active', 'Onboarding', 'Inactive', 'Archived'];
   // Data is kept in memory while staff change sections. Render only the
   // requested screen; rebuilding every table on each click was unnecessary.
-  const viewsNeedingRender = new Set(['dashboard','vehicles','drivers','compliance','activity']);
+  const viewsNeedingRender = new Set(['dashboard','vehicles','compliance','activity']);
   function invalidateViews() {
-    for (const view of ['dashboard','vehicles','drivers','compliance','activity']) viewsNeedingRender.add(view);
+    for (const view of ['dashboard','vehicles','compliance','activity']) viewsNeedingRender.add(view);
   }
   function renderActiveView(view=state.page,force=false) {
     if (!state.ready || (!force && !viewsNeedingRender.has(view))) return;
     switch(view) {
       case 'dashboard': renderDashboard(); break;
       case 'vehicles': renderVehicles(); break;
-      case 'drivers': renderDrivers(); break;
       case 'compliance': renderCompliance(); break;
       case 'activity': renderActivity(); break;
     }
     viewsNeedingRender.delete(view);
   }
   const titles = {
-    dashboard: ['Overview', 'YOUR DAILY PICTURE', 'Operations overview', 'A clear view of your fleet and the people behind it.'],
-    vehicles: ['Vehicles', 'FLEET MANAGEMENT', 'Your fleet, organised.', 'Add vehicles, keep records current and track what is due.'],
-    drivers: ['Drivers & onboarding', 'YOUR PEOPLE', 'Every driver, one clear journey.', 'Manage drivers, recruitment checks, training and their documents from one place.'],
-    compliance: ['Compliance', 'STAY A STEP AHEAD', 'Keep the fleet road ready.', 'MOT, servicing, tax, insurance and driver licence reminders.'],
-    activity: ['Activity', 'WORKSPACE HISTORY', 'Every update, accounted for.', 'See who changed a record and when it was saved.']
+    dashboard: ['Home', ''],
+    vehicles: ['Vehicles', 'Every van, its details and what is due.'],
+    compliance: ['Due dates', 'MOT, service, road tax and insurance for vans in use.'],
+    activity: ['Activity log', 'Who changed a van or driver record, and when.']
   };
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   const number = value => value == null ? '—' : new Intl.NumberFormat('en-GB').format(value);
-  const nameOf = driver => [driver.first_name, driver.last_name].filter(Boolean).join(' ') || driver.email || 'Unnamed driver';
   const today = () => {
     const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).map(p => [p.type, p.value]));
     return `${parts.year}-${parts.month}-${parts.day}`;
@@ -60,23 +56,20 @@
     state.ready = ready;
     scheduleVehicleHeader();
     $('data-content').hidden = !ready;
-    ['primary-add', 'export-vehicles', 'export-drivers'].forEach(id => { $(id).disabled = !ready; });
-    $('connection-label').textContent = ready ? 'Workspace connected' : 'Workspace unavailable';
-    $('set-password-open').hidden = !ready || !state.session;
+    ['primary-add', 'export-vehicles'].forEach(id => { $(id).disabled = !ready; });
+    if (ready) openPasswordIfAsked();
   }
   function route() {
     const requested = location.hash.slice(1);
+    // Drivers used to live here. Old bookmarks still work.
+    if (requested === 'drivers') { location.replace('records.html#drivers'); return; }
     state.page = Object.hasOwn(titles, requested) ? requested : 'dashboard';
-    const [breadcrumb, eyebrow, title, description] = titles[state.page];
-    $('breadcrumb-page').textContent = breadcrumb; $('page-eyebrow').textContent = eyebrow;
-    $('page-title').textContent = title; $('page-description').textContent = description;
+    const [title, description] = titles[state.page];
+    $('page-title').textContent = title;
+    $('page-description').textContent = description || new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(today()+'T00:00:00Z'));
     document.querySelectorAll('.page-section').forEach(section => { section.hidden = section.id !== state.page; });
-    document.querySelectorAll('[data-page]').forEach(link => {
-      const active = link.dataset.page === state.page;
-      link.classList.toggle('active', active);
-      if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
-    });
-    $('primary-add').textContent = state.page === 'drivers' ? '+ Add driver' : '+ Add vehicle';
+    $('primary-add').hidden = state.page !== 'vehicles';
+    openPasswordIfAsked();
     if (state.ready) renderActiveView(state.page);
   }
   function complianceRecords() {
@@ -89,11 +82,6 @@
         records.push({ type: 'vehicle', id: vehicle.id, label: vehicle.registration, requirement: label, date: vehicle[field], remainingMiles, mileage: remainingMiles !== null && remainingMiles <= 0, mileageSoon: remainingMiles > 0 && remainingMiles <= 1000, mileageMissing: field === 'service_due' && vehicle.service_due_mileage != null && vehicle.current_mileage == null, missing });
       }
     }
-    for (const driver of state.drivers.filter(d => d.status === 'Active' || d.status === 'Onboarding')) {
-      for (const [field, label] of [['licence_expiry', 'Driving licence'], ['right_to_work_expiry', 'Right to work']]) {
-        if (driver[field]) records.push({ type: 'driver', id: driver.id, label: nameOf(driver), requirement: label, date: driver[field] });
-      }
-    }
     const rank = record => record.mileage ? -100000 : days(record.date) ?? (record.mileageSoon ? 0 : 100000);
     return records.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label));
   }
@@ -101,29 +89,18 @@
   const timingPill = record => record.mileage ? pill('Service mileage reached', 'bad') : record.date && days(record.date) <= 0 ? pill(...timing(record.date)) : record.mileageSoon ? pill(`Service due in ${number(record.remainingMiles)} miles`, 'warn') : !record.date && record.mileageMissing ? pill('Current mileage missing','neutral') : !record.date && record.remainingMiles !== null && record.remainingMiles !== undefined ? pill(`Service due in ${number(record.remainingMiles)} miles`, 'good') : pill(...timing(record.date));
   function renderDashboard() {
     const fleet = state.vehicles.filter(v => v.status !== 'Archived');
-    const drivers = state.drivers.filter(d => d.status !== 'Archived');
-    const records = complianceRecords();
-    $('kpi-vehicles').textContent = fleet.length;
-    $('kpi-vehicle-note').textContent = `${fleet.filter(v => fleetStatus(v) === 'Active').length} active · ${fleet.filter(v => fleetStatus(v) === 'In maintenance').length} in maintenance`;
-    $('kpi-drivers').textContent = drivers.filter(d => d.status === 'Active').length;
-    $('kpi-driver-note').textContent = `${drivers.filter(d => d.status === 'Onboarding').length} onboarding · ${drivers.length} total drivers`;
-    $('kpi-mot').textContent = records.filter(r => r.requirement === 'MOT' && needsAttention(r)).length;
-    $('kpi-service').textContent = records.filter(r => r.requirement === 'Service' && needsAttention(r)).length;
-    const attention = records.filter(needsAttention), upcoming = attention.slice(0, 8);
-    $('dashboard-today').textContent = new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(today()+'T00:00:00Z'));
-    $('priority-cover').textContent = records.filter(r => ['Road tax','Insurance'].includes(r.requirement) && needsAttention(r)).length;
-    $('priority-drivers').textContent = records.filter(r => r.type === 'driver' && needsAttention(r)).length;
-    $('priority-data').textContent = fleet.filter(v => operational(v) && ['Urgent review','Complete data'].includes(sheetValues(v).action_required)).length;
-    $('upcoming-count').textContent = attention.length > upcoming.length ? `Showing ${upcoming.length} of ${attention.length} tasks` : `${attention.length} ${attention.length === 1 ? 'task' : 'tasks'} to review`;
-    $('upcoming-list').innerHTML = upcoming.length ? upcoming.map(r => `<div class="deadline-row"><div><strong>${escape(r.label)}</strong><p>${escape(r.requirement)} · ${r.date ? formatDate(r.date) : r.remainingMiles != null ? 'Mileage schedule' : 'Date not recorded'}</p></div><div>${timingPill(r)} ${editButton(r.type, r.id, 'Update')}</div></div>`).join('') : `<p class="empty">${fleet.length ? 'No recorded deadlines need attention for your operational fleet or active drivers.' : 'No vehicles recorded yet. Add your first vehicle to start tracking MOT and servicing.'}</p>`;
-    $('fleet-breakdown').innerHTML = vehicleStatuses.filter(s => s !== 'Archived').map(status => {
-      const count = fleet.filter(v => fleetStatus(v) === status).length;
-      return `<a class="breakdown-row fleet-status-link" href="#vehicles" data-dashboard-view="vehicles" data-vehicle-status="${escape(status)}"><span>${escape(status)}</span><strong>${count}</strong><div class="breakdown-bar"><span style="width:${fleet.length ? count / fleet.length * 100 : 0}%"></span></div></a>`;
-    }).join('');
+    const records = complianceRecords(), attention = records.filter(needsAttention), upcoming = attention.filter(r => r.date || r.mileage || r.mileageSoon).slice(0, 5);
+    const need = (id, count) => { $(id).textContent = count; $(id).closest('li').hidden = !count; };
+    need('kpi-mot', attention.filter(r => r.requirement === 'MOT').length);
+    need('kpi-service', attention.filter(r => r.requirement === 'Service').length);
+    need('priority-cover', attention.filter(r => ['Road tax','Insurance'].includes(r.requirement)).length);
+    need('priority-data', fleet.filter(v => operational(v) && ['Urgent review','Complete data'].includes(sheetValues(v).action_required)).length);
+    $('upcoming-count').textContent = attention.length ? `See all ${attention.length}` : '';
+    $('upcoming-list').innerHTML = upcoming.length ? upcoming.map(r => `<div class="deadline-row"><div><strong>${escape(r.label)}</strong><p>${escape(r.requirement)} · ${r.date ? formatDate(r.date) : r.remainingMiles != null ? 'By mileage' : 'No date recorded'}</p></div><div>${timingPill(r)}</div></div>`).join('') : `<p class="p-empty">${fleet.length ? 'Nothing due in the next 30 days.' : 'No vehicles recorded yet.'}</p>`;
+    $('fleet-breakdown').innerHTML = `<li><span>All vans</span><strong id="kpi-vehicles">${fleet.length}</strong></li>` + vehicleStatuses.filter(s => s !== 'Archived').map(status => [status, fleet.filter(v => fleetStatus(v) === status).length]).filter(([, count]) => count).map(([status, count]) => `<li><a class="fleet-status-link" href="#vehicles" data-dashboard-view="vehicles" data-vehicle-status="${escape(status)}">${escape(status)}</a><strong>${count}</strong></li>`).join('');
     const missingMot = fleet.filter(v => operational(v) && !v.mot_due).length;
-    $('missing-mot-note').textContent = `${missingMot} operational ${missingMot === 1 ? 'vehicle' : 'vehicles'} missing an MOT date`;
-    $('recent-activity').innerHTML = activityMarkup(state.activity.slice(0, 4));
-    $('nav-vehicle-count').textContent = fleet.length; $('nav-driver-count').textContent = drivers.length;
+    $('missing-mot-note').textContent = missingMot ? `${missingMot} without an MOT date` : '';
+    $('home-clear').hidden = [...$('home-needs').children].some(row => !row.hidden);
   }
   function dateCell(date) {
     const d = days(date);
@@ -227,18 +204,6 @@
     floatingHeaderDirty = true; scheduleVehicleHeader();
   }
 
-  function filteredDrivers() {
-    const search = $('driver-search').value.trim().toLowerCase(); const status = $('driver-filter').value;
-    return state.drivers.filter(d => (status ? d.status === status : d.status !== 'Archived') && (!search || [nameOf(d), d.email, d.phone].join(' ').toLowerCase().includes(search)));
-  }
-  function renderDrivers() {
-    const rows = filteredDrivers();
-    $('driver-rows').innerHTML = rows.map(d => {
-      const vehicle = state.vehicles.find(v => v.id === d.vehicle_id);
-      return `<tr><td><button type="button" class="journey-driver-link" data-driver-profile="${escape(d.id)}" aria-label="Open profile for ${escape(nameOf(d))}"><strong>${escape(nameOf(d))}</strong><span>View profile →</span></button><span class="secondary">${escape(d.contract || 'No contract recorded')}</span></td><td>${escape(d.email || '—')}<span class="secondary">${escape(d.phone || 'No phone recorded')}</span></td><td>${escape(vehicle?.registration || 'Unassigned')}</td><td>${dateCell(d.licence_expiry)}</td><td>${statusPill(d.status)}</td><td>${editButton('driver', d.id)}</td></tr>`;
-    }).join('');
-    $('driver-empty').hidden = rows.length > 0; $('driver-count').textContent = `${rows.length} ${rows.length === 1 ? 'driver' : 'drivers'} shown`;
-  }
   function renderCompliance() {
     const search = $('compliance-search').value.trim().toLowerCase(); const filter = $('compliance-filter').value;
     const requirement = $('compliance-requirement').value;
@@ -246,7 +211,6 @@
       if (requirement && r.requirement !== requirement) return false;
       const group = $('compliance-group').value;
       if (group === 'cover' && !['Road tax','Insurance'].includes(r.requirement)) return false;
-      if (group === 'drivers' && r.type !== 'driver') return false;
       if (search && !`${r.label} ${r.requirement}`.toLowerCase().includes(search)) return false;
       if (filter === 'all') return true;
       if (filter === 'overdue') return r.mileage || (r.date && days(r.date) < 0);
@@ -254,7 +218,7 @@
       if (filter === 'missing') return r.missing;
       return needsAttention(r);
     });
-    $('compliance-rows').innerHTML = records.map(r => `<tr><td><strong>${escape(r.label)}</strong><span class="secondary">${r.type === 'vehicle' ? 'Vehicle' : 'Driver'}</span></td><td>${escape(r.requirement)}</td><td>${formatDate(r.date)}</td><td>${timingPill(r)}</td><td>${editButton(r.type, r.id, 'Update')}</td></tr>`).join('');
+    $('compliance-rows').innerHTML = records.map(r => `<tr><td><strong>${escape(r.label)}</strong></td><td>${escape(r.requirement)}</td><td>${formatDate(r.date)}</td><td>${timingPill(r)}</td><td>${editButton(r.type, r.id, 'Update')}</td></tr>`).join('');
     $('compliance-empty').hidden = records.length > 0;
   }
   function renderActivity() {
@@ -294,19 +258,19 @@
       const { data: admins, error: adminError } = await window.besaClient.from('besa_admins').select('email').eq('email', email);
       if (adminError) throw adminError;
       if (!admins.length) throw new Error('This account does not have administrator access. Sign in with besmir@besalogistics.org.');
-      const [vehicles, drivers, activityResult] = await Promise.all([
-        allRows('besa_vehicles', 'registration'), allRows('besa_drivers', 'first_name'),
+      const [vehicles, activityResult] = await Promise.all([
+        allRows('besa_vehicles', 'registration'),
         window.besaClient.from('besa_activity').select('*').order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100)
       ]);
       if (activityResult.error) throw activityResult.error;
       if (generation !== state.generation) return false;
-      state.vehicles = vehicles; state.drivers = drivers; state.activity = activityResult.data;
+      state.vehicles = vehicles; state.activity = activityResult.data;
       setReady(true); render();
-      window.dispatchEvent(new CustomEvent('besa:drivers-loaded', { detail: { drivers: state.drivers, vehicles: state.vehicles } }));
+      window.dispatchEvent(new Event('besa:office-ready'));
       $('last-updated').textContent = 'Last refreshed ' + formatTime(new Date().toISOString()) + ' UK';
       window.dispatchEvent(new CustomEvent('besa:load-metric',{detail:{
         kind:'dashboard-data',durationMs:Math.round(performance.now()-requestStart),
-        drivers:drivers.length,vehicles:vehicles.length,activity:state.activity.length
+        vehicles:vehicles.length,activity:state.activity.length
       }}));
       return true;
     } catch (error) {
@@ -429,27 +393,16 @@
   }
 
   const vehicleFields = [...sheetColumns, ['insurance_due', 'Vehicle insurance renewal', 'date']];
-  const driverFields = () => [
-    ['first_name', 'First name', 'text', true], ['last_name', 'Last name', 'text'],
-    ['email', 'Email address', 'email'], ['phone', 'Phone number', 'tel'],
-    ['status', 'Driver status', 'select', true, { options: driverStatuses }],
-    ['contract', 'Contract / delivery partner', 'text', false, { placeholder: 'Amazon, Evri…' }],
-    ['vehicle_id', 'Assigned vehicle', 'select', false, { options: [['', 'Unassigned'], ...state.vehicles.filter(v => v.status !== 'Archived' || v.id === state.edit?.record?.vehicle_id).map(v => [v.id, `${v.registration} · ${v.status}`])] }],
-    ['licence_number', 'Driving licence number', 'text'], ['licence_expiry', 'Licence expiry date', 'date'],
-    ['right_to_work_expiry', 'Right to work expiry', 'date'], ['start_date', 'Start date', 'date'],
-    ['notes', 'Notes', 'textarea', false, { wide: true }]
-  ];
   function openForm(type, id = null) {
     if (!state.ready || state.busy) return;
-    const record = id ? (type === 'vehicle' ? state.vehicles : state.drivers).find(r => r.id === id) : null;
+    const record = id ? state.vehicles.find(r => r.id === id) : null;
     if (id && !record) return;
     state.edit = { type, record };
-    const fields = type === 'vehicle' ? vehicleFields : driverFields();
+    const fields = vehicleFields;
     $('dialog-title').textContent = `${record ? 'Edit' : 'Add'} ${type}`;
-    $('dialog-eyebrow').textContent = type === 'vehicle' ? 'FLEET RECORD' : 'DRIVER RECORD';
     $('save-record').textContent = `Save ${type}`; $('form-status').textContent = ''; $('form-status').classList.remove('error');
     $('form-fields').innerHTML = fields.map(([field, label, inputType, required, opts = {}]) => {
-      const value = (type === 'vehicle' ? sheetValues(record)[field] ?? record?.[field] : record?.[field]) ?? (field === 'status' ? 'Onboarding' : '');
+      const value = (sheetValues(record)[field] ?? record?.[field]) ?? (field === 'status' ? 'Onboarding' : '');
       let control;
       if (inputType === 'select') control = `<select id="field-${field}" name="${field}" ${required ? 'required' : ''}>${opts.options.map(option => {
         const [optionValue, optionLabel] = Array.isArray(option) ? option : [option, option];
@@ -474,10 +427,10 @@
   async function saveRecord(event) {
     event.preventDefault();
     if (state.busy || !state.edit || !state.session) return;
-    const edit = state.edit; const fields = edit.type === 'vehicle' ? vehicleFields : driverFields();
+    const edit = state.edit; const fields = vehicleFields;
     const values = new FormData($('record-form')); const payload = {};
     for (const [field, , inputType, , opts = {}] of fields) {
-      if (opts.calculated || (edit.type === 'vehicle' && !storedVehicleFields.has(field))) continue;
+      if (opts.calculated || (!storedVehicleFields.has(field))) continue;
       const value = String(values.get(field) ?? '').trim();
       payload[field] = inputType === 'number' ? (value === '' ? null : Number(value)) : value || null;
     }
@@ -493,12 +446,11 @@
       payload.tax_due = sheetDate(roadTax);
       if (payload.status === 'Needs review') payload.status = 'Active';
     }
-    if (edit.type === 'vehicle') payload.registration = (payload.registration || '').replace(/\s/g, '').toUpperCase();
+    payload.registration = (payload.registration || '').replace(/\s/g, '').toUpperCase();
     if (payload.email) payload.email = payload.email.toLowerCase();
     $('form-status').classList.add('error');
-    if (edit.type === 'vehicle' && !/^[A-Z0-9-]{2,16}$/.test(payload.registration)) { $('form-status').textContent = 'Enter a valid registration using letters and numbers.'; return; }
-    if (edit.type === 'vehicle' && state.vehicles.some(v => v.id !== edit.record?.id && String(v.registration).replace(/\s/g,'').toUpperCase() === payload.registration)) { $('form-status').textContent = 'This registration already exists, possibly in archived records. Edit the existing vehicle instead.'; return; }
-    if (edit.type === 'driver' && !payload.first_name) { $('form-status').textContent = 'Enter the driver’s first name.'; return; }
+    if (!/^[A-Z0-9-]{2,16}$/.test(payload.registration)) { $('form-status').textContent = 'Enter a valid registration using letters and numbers.'; return; }
+    if (state.vehicles.some(v => v.id !== edit.record?.id && String(v.registration).replace(/\s/g,'').toUpperCase() === payload.registration)) { $('form-status').textContent = 'This registration already exists, possibly in archived records. Edit the existing vehicle instead.'; return; }
     if (payload.last_service_date && payload.service_due && payload.service_due < payload.last_service_date) { $('form-status').textContent = 'Next service date cannot be before the last service date.'; return; }
     state.busy = true; $('save-record').disabled = true; $('save-record').textContent = 'Saving…';
     // Prevent edits made after the submitted payload from disappearing when a
@@ -506,7 +458,7 @@
     for(const control of $('form-fields').querySelectorAll('input,select,textarea'))control.disabled=true;
     const sessionId = state.session.user.id;
     try {
-      const table = edit.type === 'vehicle' ? 'besa_vehicles' : 'besa_drivers';
+      const table = 'besa_vehicles';
       let query = edit.record ? window.besaClient.from(table).update(payload).eq('id', edit.record.id).eq('updated_at', edit.record.updated_at) : window.besaClient.from(table).insert(payload);
       const { data, error } = await query.select('id').maybeSingle();
       if (error) throw error;
@@ -514,26 +466,23 @@
       if (state.session?.user.id !== sessionId) return;
       $('record-dialog').close(); state.edit = null;
       const loaded = await refresh();
-      if(loaded && edit.type === 'driver' && !edit.record) {
-        window.dispatchEvent(new CustomEvent('besa:driver-created',{detail:{id:data.id}}));
-      }
-      showMessage(loaded ? `${edit.type === 'vehicle' ? 'Vehicle' : 'Driver'} ${edit.record ? 'updated' : 'added'} and saved.` : 'Your record was saved, but the workspace could not refresh. Choose Refresh to load the latest records.', !loaded);
+      showMessage(loaded ? `Vehicle ${edit.record ? 'updated' : 'added'} and saved.` : 'Your record was saved, but the workspace could not refresh. Choose Refresh to load the latest records.', !loaded);
     } catch (error) {
       if (state.session?.user.id !== sessionId) return;
-      $('form-status').textContent = error.code === '23505' ? `A ${edit.type} with this ${edit.type === 'vehicle' ? 'registration' : 'email address'} already exists. Edit the existing record instead.` : error.code === '42501' ? 'Your account does not have permission to save this record.' : error.message || 'Unable to save. Your entries are still here; please try again.';
+      $('form-status').textContent = error.code === '23505' ? `A ${edit.type} with this registration already exists. Edit the existing record instead.` : error.code === '42501' ? 'Your account does not have permission to save this record.' : error.message || 'Unable to save. Your entries are still here; please try again.';
     } finally { state.busy = false; for(const control of $('form-fields').querySelectorAll('input,select,textarea'))control.disabled=false; $('save-record').disabled = false; $('save-record').textContent = `Save ${edit.type}`; }
   }
   function downloadCsv(type) {
-    const rows = type === 'vehicle' ? filteredVehicles() : filteredDrivers();
-    const fields = type === 'vehicle' ? sheetColumns : driverFields();
+    const rows = filteredVehicles();
+    const fields = sheetColumns;
     const cell = value => {
       let text = String(value ?? '');
       if (typeof value !== 'number' && /^[\s]*[=+@-]/.test(text)) text = "'" + text;
       return '"' + text.replace(/"/g, '""') + '"';
     };
-    const output = [fields.map(f => cell(f[1])).join(','), ...rows.map(row => fields.map(([key, , inputType]) => cell(type === 'vehicle' ? sheetDisplay(sheetValues(row), key, inputType) : key === 'vehicle_id' ? state.vehicles.find(v => v.id === row[key])?.registration : row[key])).join(','))].join('\r\n');
+    const output = [fields.map(f => cell(f[1])).join(','), ...rows.map(row => fields.map(([key, , inputType]) => cell(sheetDisplay(sheetValues(row), key, inputType))).join(','))].join('\r\n');
     const url = URL.createObjectURL(new Blob(['\ufeff', output], { type: 'text/csv;charset=utf-8' }));
-    const anchor = document.createElement('a'); anchor.href = url; anchor.download = `besa-${type === 'vehicle' ? 'vehicles' : 'drivers'}-${today()}.csv`; anchor.click();
+    const anchor = document.createElement('a'); anchor.href = url; anchor.download = `besa-vehicles-${today()}.csv`; anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
@@ -603,6 +552,12 @@
       button.disabled=false;
     }
   }
+  // Settings links here to change the sign-in password.
+  function openPasswordIfAsked(){
+    if(location.hash!=='#password'||!state.session||!state.ready||$('set-password-dialog').open)return;
+    $('set-password-form').reset();$('set-password-status').textContent='';$('set-password-dialog').showModal();
+    history.replaceState(null,'',location.pathname+'#dashboard');
+  }
   function closePasswordDialog(){
     $('set-password-form').reset();
     if($('set-password-dialog').open)$('set-password-dialog').close();
@@ -627,7 +582,7 @@
       const {error}=await window.besaClient.auth.updateUser({password:input.value});
       if(error)throw error;
       closePasswordDialog();
-      showMessage('Password set successfully. Next time, sign in with email and password instead of waiting for a link.');
+      showMessage('Password changed.');
     }catch(error){
       status.classList.add('error');
       status.textContent=error?.message||
@@ -644,8 +599,8 @@
     $('account-email').textContent = session?.user?.email || '';
     if (!session || oldId !== session.user.id) {
       if ($('set-password-dialog').open) closePasswordDialog();
-      window.dispatchEvent(new Event('besa:driver-session-reset'));
-      ++state.generation; state.vehicles = []; state.drivers = []; state.activity = []; setReady(false); showMessage('');
+      window.dispatchEvent(new Event('besa:signed-out'));
+      ++state.generation; state.vehicles = []; state.activity = []; setReady(false); showMessage('');
       if ($('record-dialog').open) $('record-dialog').close(); state.edit = null;
     }
     const verification=++verificationGeneration;
@@ -654,6 +609,9 @@
     window.besaMFA.check(session).then(verified=>{
       if(verification!==verificationGeneration)return;
       if(!verified){setReady(false);return;}
+      // Go back to the page that asked for the sign-in. Only office pages are accepted.
+      const next=new URLSearchParams(location.search).get('next')||'';
+      if(/^(records|rota|payroll)\.html(#[\w/-]{0,80})?$/.test(next)){location.replace(next);return;}
       $('login-screen').hidden=true;$('app-shell').hidden=false;
       if(oldId!==session.user.id||!state.ready)setTimeout(refresh,0);
     }).catch(error=>{
@@ -673,12 +631,6 @@
     window.addEventListener('besa:mfa-verified',()=>window.besaClient.auth.getSession().then(({data})=>sessionChanged(data.session)));
     $('login-form').addEventListener('submit', login);
     $('password-login-form').addEventListener('submit', passwordLogin);
-    $('set-password-open').addEventListener('click',()=>{
-      if(!state.session || !state.ready)return;
-      $('set-password-form').reset();
-      $('set-password-status').textContent='';
-      $('set-password-dialog').showModal();
-    });
     $('set-password-form').addEventListener('submit',setLoginPassword);
     $('set-password-close').addEventListener('click',closePasswordDialog);
     $('set-password-cancel').addEventListener('click',closePasswordDialog);
@@ -698,7 +650,7 @@
       if (!link || !state.session || !state.ready || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       const target = link.dataset.dashboardView;
-      const view = ['mot','service','attention','cover','driver-checks'].includes(target) ? 'compliance' : ['missing-mot','vehicle-review'].includes(target) ? 'vehicles' : target;
+      const view = ['mot','service','attention','cover'].includes(target) ? 'compliance' : ['missing-mot','vehicle-review'].includes(target) ? 'vehicles' : target;
       if (view === 'vehicles') {
         for (const id of vehicleFilterIds) $(id).value = '';
         $('vehicle-filter').value = link.dataset.vehicleStatus || '';
@@ -708,16 +660,11 @@
         }
         if (target === 'vehicle-review') $('vehicle-attention-filter').value = 'review';
       }
-      if (view === 'drivers') {
-        $('driver-search').value = '';
-        $('driver-filter').value = 'Active';
-        $('driver-filter').dispatchEvent(new Event('change',{bubbles:true}));
-      }
       if (view === 'compliance') {
         $('compliance-search').value = '';
         $('compliance-filter').value = 'attention';
         $('compliance-requirement').value = target === 'mot' ? 'MOT' : target === 'service' ? 'Service' : '';
-        $('compliance-group').value = target === 'cover' ? 'cover' : target === 'driver-checks' ? 'drivers' : '';
+        $('compliance-group').value = target === 'cover' ? 'cover' : '';
       }
       viewsNeedingRender.add(view);
       location.hash = view;
@@ -726,10 +673,7 @@
       $('page-title').focus({preventScroll:true});
       window.scrollTo({top:0,behavior:'instant'});
     });
-    $('primary-add').addEventListener('click', () => openForm(state.page === 'drivers' ? 'driver' : 'vehicle'));
-    window.addEventListener('besa:edit-driver',event=>{
-      if(event.detail?.id&&state.ready&&state.page==='drivers')openForm('driver',event.detail.id);
-    });
+    $('primary-add').addEventListener('click', () => openForm('vehicle'));
     document.addEventListener('click', event => { const button = event.target.closest('[data-edit]'); if (button) openForm(button.dataset.edit, button.dataset.id); });
     for (const id of vehicleFilterIds) $(id).addEventListener('input', renderVehicles);
     $('vehicle-view').addEventListener('change',renderVehicles);
@@ -737,14 +681,13 @@
       for (const id of vehicleFilterIds) $(id).value = '';
       renderVehicles();
     });
-    for (const id of ['driver-search', 'driver-filter']) $(id).addEventListener('input', renderDrivers);
     for (const id of ['compliance-search', 'compliance-filter', 'compliance-requirement', 'compliance-group']) $(id).addEventListener('input', renderCompliance);
     for (const id of ['activity-search','activity-entity']) $(id).addEventListener('input',renderActivity);
     $('record-form').addEventListener('input', updateVehicleCalculations);
     $('record-form').addEventListener('submit', saveRecord); $('cancel-dialog').addEventListener('click', closeForm); $('close-dialog').addEventListener('click', closeForm);
     $('record-dialog').addEventListener('cancel', event => { event.preventDefault(); closeForm(); });
     window.addEventListener('beforeunload',event=>{if(state.busy || formDirty()){event.preventDefault();event.returnValue='';}});
-    $('export-vehicles').addEventListener('click', () => downloadCsv('vehicle')); $('export-drivers').addEventListener('click', () => downloadCsv('driver'));
+    $('export-vehicles').addEventListener('click', () => downloadCsv('vehicle'));
     window.addEventListener('scroll', scheduleVehicleHeader, { passive: true });
     window.addEventListener('resize', () => { floatingHeaderDirty = true; scheduleVehicleHeader(); });
     $('vehicle-scroll').addEventListener('scroll', scheduleVehicleHeader, { passive: true });
@@ -765,7 +708,7 @@
         $('login-status').textContent = error.message || 'Please sign in again.';
       });
     }
-    // Only update date-dependent sections when visible. The fleet/driver
+    // Only update date-dependent sections when visible. The fleet
     // tables were previously rebuilt every minute even with no data change.
     let reminderDay = today();
     function updateReminderDay() {
@@ -783,5 +726,6 @@
     setInterval(updateReminderDay, 60000);
     document.addEventListener('visibilitychange',updateReminderDay);
   }
+  if (matchMedia('(max-width:900px)').matches) $('vehicle-filter-box').open = false;
   start();
 })();

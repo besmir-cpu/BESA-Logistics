@@ -21,26 +21,8 @@ export async function sendInvite(id,why=''){
  box.append(h('h2',{},(why==='sign'?'Approved. Signing link for ':why==='pay'?'Invoice link for ':'Invite link for ')+x.first_name),h('p',{class:'p-note'},'Send this only to '+x.first_name+'. It lasts until '+day(x.expires_at)+' and works once. Any earlier link has stopped working.'),h('div',{class:'p-field'},input),status,h('div',{class:'p-actions'},h('a',{class:'p-button',href:'https://wa.me/'+whatsappNumber(x.phone)+'?text='+encodeURIComponent(text),target:'_blank',rel:'noopener noreferrer'},'Send on WhatsApp'),h('button',{type:'button',onclick:async()=>{try{await navigator.clipboard.writeText(x.link);status.textContent='Copied.';}catch{input.focus();input.select();status.textContent='Press and hold the link to copy it.';}}},'Copy link'),h('button',{type:'button',onclick:()=>box.close()},'Done')));
  box.addEventListener('close',()=>box.remove());document.body.append(box);box.showModal();
 }
-export function screens({draw,tell,act,plain,table,head,card,show}){
+export function screens({draw,tell,act,plain,table,head,card}){
  let scoreWeek=addDays(sunday(ukToday()),-7);
- const state=(d,key)=>d.progress?.find(p=>p.key===key)?.state;
- async function overview(){
-  const w=addDays(sunday(ukToday()),-7);
-  const role=(await office('me')).role,seePay=['Owner','Payroll'].includes(role);
-  const [all,dash,sum,inv,inc,courses]=await Promise.all([office('drivers'),office('dashboard'),extras('summary'),seePay?office('invoices',{week_start:w}):[],operations('incidents'),operations('courses')]);
-  const real=all.filter(d=>!d.test),active=real.filter(d=>d.stage==='Active'),starting=real.filter(d=>['Invited','In progress','Awaiting approval','Signing'].includes(d.stage)),live=inv.filter(i=>i.status!=='Void'&&!i.test);
-  const stop=active.filter(d=>['right-to-work','licence'].some(k=>['expired','rejected','todo'].includes(state(d,k))));
-  const box=(title,rows)=>card(title,h('ul',{class:'p-list'},rows.map(([t,n,go,tone])=>h('li',{},go?h('button',{type:'button',class:'p-link',onclick:go},t):h('span',{},t),n&&tone?pill(String(n),tone):h('strong',{},n)))));
-  const open=(title,list)=>()=>show(title,list),count=(list,key,s)=>list.filter(d=>state(d,key)===s),live2=courses.filter(c=>c.published_at&&!c.archived_at);
-  const docs=(title,key)=>box(title,[['Waiting for the driver',count(real,key,'todo').length,open(title+': waiting for the driver',count(real,key,'todo'))],['To review',count(real,key,'review').length,open(title+': to review',count(real,key,'review')),'warn'],['Expiring in 60 days',dash.expiring.filter(e=>e.kind===key&&e.expires_on>=ukToday()).length,open(title+': expiring',real.filter(d=>dash.expiring.some(e=>e.driver_id===d.id&&e.kind===key&&e.expires_on>=ukToday()))),'warn'],['Expired',count(real,key,'expired').length,open(title+': expired',count(real,key,'expired')),'bad']]);
-  return [head('Overview','What needs you today.',h('a',{href:'#drivers'},'All drivers')),
-   stop.length?h('div',{class:'p-alert'},h('strong',{},stop.length+(stop.length===1?' active driver should':' active drivers should')+' not work until this is fixed: '),stop.map((d,n)=>[n?', ':'',h('a',{href:'#driver/'+d.id},d.name)]),'. Right to work or licence is missing, rejected or expired.'):'',
-   h('div',{class:'p-grid'},box('Drivers',[['Active',active.length,open('Active drivers',active)],['Onboarding',starting.length,open('Onboarding',starting)],['Ready for you to approve',starting.filter(d=>d.stage==='Awaiting approval').length,open('Ready to approve',starting.filter(d=>d.stage==='Awaiting approval')),'warn'],['Signed, ready to confirm',starting.filter(d=>d.stage==='Signing'&&state(d,'agreements')==='done').length,open('Ready to confirm',starting.filter(d=>d.stage==='Signing'&&state(d,'agreements')==='done')),'warn'],['Active without a sign-in',sum.no_login]]),
-    docs('Right to work','right-to-work'),docs('Driving licence','licence'),
-    box('Money details',[['No approved bank details',sum.no_bank,null,'bad'],['Bank changes to review',dash.bank_review,open('Bank changes to review',count(real,'bank','review')),'warn'],['No UTR',sum.no_utr],['VAT registered',sum.vat],['VAT numbers to check',sum.vat_waiting,null,'warn']]),
-    seePay?box('Pay, '+week(w).split(' · ')[0].toLowerCase(),[['Total to pay',pounds(live.reduce((n,i)=>n+i.payable,0)),()=>{location.hash='payments';}],...['Draft','Approved','Published','Part paid','Paid'].map(s=>[s,live.filter(i=>i.status===s).length]),['Under minimum wage after the fee',live.filter(i=>i.admin_fee&&i.income-i.deducted-i.admin_fee<i.minimum).length,null,'warn']]):'',
-    box('To do',[['Questions to answer',dash.queries,()=>{location.hash='questions';},'warn'],['Deductions to approve',dash.deductions_waiting,()=>{location.hash='deductions';},'warn'],['Open incidents',inc.filter(i=>i.status!=='Closed').length,()=>{location.hash='incidents';},'warn'],...live2.map(c=>['Not passed: '+c.title,active.filter(d=>!c.passed.some(p=>p.driver_id===d.id&&(!p.expires_on||p.expires_on>=ukToday()))).length,()=>{location.hash='training';}])]))];
- }
  const invite=()=>ask('Add new driver',[{name:'first_name',label:'First name',required:true},{name:'last_name',label:'Last name',required:true},{name:'email',label:'Email',type:'email',required:true},{name:'phone',label:'Mobile number',type:'tel'},{name:'role',label:'Role',type:'select',options:['Driver','Lead driver','Helper','Dispatcher','Office']},{name:'depot',label:'Depot',value:'DME4'},{name:'training_location',label:'Onsite training location'},{name:'training_address',label:'Training address'},{name:'training_at',label:'Training date and time',type:'datetime-local'}],'Add driver',async v=>{const d=await extras('driver.add',v);await draw();tell(v.first_name+' '+v.last_name+' added.',true);await sendInvite(d.id);},'This is for real drivers. Use Add test driver to try things out.');
  // A payment typed by hand. The database still works out every total.
  async function newPayment(weekStart){
@@ -71,5 +53,5 @@ export function screens({draw,tell,act,plain,table,head,card,show}){
    card('Safety training',live.length?h('ul',{class:'p-list'},live.map(c=>{const p=c.passed.find(p=>p.driver_id===id);return h('li',{},h('span',{},c.title,p?h('small',{},p.score+'% on '+day(p.at)):''),pill(p?'Passed':'To do',p?'good':'warn'));})):h('p',{class:'p-empty'},'No training published.')),
    card('Equipment',mine.length?h('p',{},mine.map(d=>d.tag+' ('+d.kind+')').join(', ')):h('p',{class:'p-empty'},'None.'))];
  }
- return {overview,invite,newPayment,performance,help,payItems,driverExtras};
+ return {invite,newPayment,performance,help,payItems,driverExtras};
 }

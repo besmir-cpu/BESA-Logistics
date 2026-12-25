@@ -359,30 +359,13 @@ export function setupVanAllocation() {
     show('Showing van allocations from '+dateLabel(state.start,'long')+'.');
   }
   function setup(){
-    function tabContext(vanTab){
-      document.querySelector('.rota-top h1').textContent=vanTab?'Van Allocation':'Rota & Scheduling';
-      for(const link of document.querySelectorAll('.operation-tabs a[href="#rota"],.operation-tabs a[href="#vans"]')){
-        if(link.getAttribute('href')===(vanTab?'#vans':'#rota'))link.setAttribute('aria-current','page');
-        else link.removeAttribute('aria-current');
-      }
+    // The menu at the top of the page switches between the rota and the vans.
+    function showTab(){
+      const vans=window.location.hash==='#vans';
+      $('rota-tab-panel').hidden=vans;$('vans-tab-panel').hidden=!vans;$('preview-notice').hidden=vans;
+      document.querySelector('.rota-top h1').textContent=vans?'Van allocation':'Rota';
       contextChanged();
     }
-    $('show-rota-tab').addEventListener('click',()=>{
-      $('rota-tab-panel').hidden=false;$('vans-tab-panel').hidden=true;
-      $('show-rota-tab').classList.add('active');$('show-vans-tab').classList.remove('active');
-      $('show-rota-tab').setAttribute('aria-selected','true');
-      $('show-vans-tab').setAttribute('aria-selected','false');
-      tabContext(false);
-      if(window.location.hash!=='#rota')window.location.hash='#rota';
-    });
-    $('show-vans-tab').addEventListener('click',()=>{
-      $('vans-tab-panel').hidden=false;$('rota-tab-panel').hidden=true;
-      $('show-vans-tab').classList.add('active');$('show-rota-tab').classList.remove('active');
-      $('show-vans-tab').setAttribute('aria-selected','true');
-      $('show-rota-tab').setAttribute('aria-selected','false');
-      tabContext(true);
-      if(window.location.hash!=='#vans')window.location.hash='#vans';
-    });
     $('van-prev').addEventListener('click',()=>changeWeek(offsetWeeks(state.start,-4)));
     $('van-next').addEventListener('click',()=>changeWeek(offsetWeeks(state.start,4)));
     $('van-jump').addEventListener('change',e=>{if(e.target.value)changeWeek(e.target.value);});
@@ -461,11 +444,7 @@ export function setupVanAllocation() {
       finally{e.target.value='';}
     });
     blank();
-    if(window.location.hash==='#vans')$('show-vans-tab').click();
-    window.addEventListener('hashchange',()=>{
-      if(window.location.hash==='#vans')$('show-vans-tab').click();
-      else if(window.location.hash==='#rota')$('show-rota-tab').click();
-    });
+    showTab();window.addEventListener('hashchange',showTab);
   }
   setup();
   function snapshot(){

@@ -6,7 +6,7 @@ const root = new URL('../', import.meta.url);
 const read = path => readFileSync(new URL(path,root),'utf8');
 
 test('all current BESA public-facing pages load one shared design stylesheet', () => {
-  for (const name of ['index.html','rota.html','payments.html','payment-tracker.html','payroll.html','records.html']) {
+  for (const name of ['index.html','rota.html','payroll.html','records.html']) {
     const html=read(name);
     assert.equal((html.match(/besa-theme\.css\?v=horizon-1/g)||[]).length,1,name);
     assert.ok(html.includes('<meta name="viewport"'),name);
@@ -57,11 +57,9 @@ test('primary buttons and navigation have WCAG AA normal-text contrast', () => {
 });
 
 test('design still leaves payment, routing and safety controls available', () => {
-  const home=read('index.html'),rota=read('rota.html'),tracker=read('payment-tracker.html');
+  const home=read('index.html'),rota=read('rota.html'),pay=read('payroll.html');
   assert.ok(home.includes('id="login-form"'));
-  assert.ok(home.includes('href="payments.html"'));
-  assert.ok(home.includes('href="payment-tracker.html"'));
   assert.ok(rota.includes('id="import-file"'));
   assert.ok(rota.includes('id="vans-tab-panel"'));
-  assert.ok(tracker.includes('id="sheet-paste"'));
+  assert.ok(pay.includes('id="pay-service"'));
 });

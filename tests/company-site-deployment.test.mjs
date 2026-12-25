@@ -21,7 +21,7 @@ test('office and onboarding are first-party static files with matching headers',
  for(const f of ['_headers','_redirects'])assert.equal(read('dist/company-site/'+f),read('company-site/hosting/'+f));
  assert.doesNotMatch(read('dist/company-site/_redirects'),/github\.io|https:\/\//);
  assert.match(read('dist/company-site/office/index.html'),/vendor\/supabase\.js/);
- assert.match(read('dist/company-site/onboarding/index.html'),/candidate-workspace/);
+ assert.match(read('dist/company-site/onboarding/index.html'),/This form has moved/);
  assert.match(read('dist/company-site/_headers'),/Content-Security-Policy/);
  assert.match(read('dist/company-site/_headers'),/frame-ancestors 'none'/);
  assert.ok(statSync('dist/company-site/office/vendor/exceljs.min.js').size>100000);

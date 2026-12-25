@@ -2,7 +2,7 @@ import {secureClient} from '../operations/secure-drafts.mjs?v=2';
 import {call} from './ui.mjs';
 export async function client(){
  const c=await secureClient(),{data}=await c.auth.getSession();
- if(!data.session)throw Error('Sign in on the main dashboard first, then come back here.');return c;
+ if(!data.session)throw Error('Please sign in again.');return c;
 }
 export const office=async(action,args)=>call(await client(),'besa_office',action,args);
 // A private link the office sends to one driver. Creating a new one stops the old one.
@@ -29,4 +29,9 @@ export const operations=async(action,args)=>call(await client(),'besa_operations
 export async function driverAccount(driverId,action='enable'){
  const {data,error}=await (await client()).functions.invoke('besa-driver-account',{body:{driverId,action}});
  if(error){let message='The sign-in could not be changed.';try{message=(await error.context.json()).error||message;}catch{}throw Error(message);}return data;
+}
+// Name, email and phone sit on the driver register itself.
+export async function saveContact(id,values){
+ const {data,error}=await (await client()).from('besa_drivers').update(values).eq('id',id).select('id');
+ if(error)throw Error(error.code==='23505'?'Another driver already uses that email.':'The details could not be saved.');if(!data?.length)throw Error('The details could not be saved.');
 }

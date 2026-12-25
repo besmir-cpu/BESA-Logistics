@@ -1,0 +1,72 @@
+/* One frame and one look for every office page. Loaded last on each page. */
+.shell-host{padding-left:216px;min-width:0}
+.shell-side{position:fixed;inset:0 auto 0 0;width:216px;z-index:60;display:flex;flex-direction:column;padding:20px 12px 16px;background:#192443;color:#dfe6fb;overflow-y:auto}
+.shell-brand{display:flex;align-items:center;gap:11px;padding:0 8px 22px;color:#fff;text-decoration:none;font:800 16px Manrope,'DM Sans',sans-serif}
+.shell-brand img{border-radius:9px;display:block}
+.shell-side nav{display:grid;gap:3px}
+.shell-side nav a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:9px;color:#dfe6fb;text-decoration:none;font-size:15px;font-weight:600}
+.shell-side nav a:hover{background:#25325a;color:#fff}
+.shell-side nav a[aria-current]{background:#4858d9;color:#fff}
+.shell-side svg,.shell-top svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.shell-foot{margin-top:auto;padding:16px 8px 0;display:grid;gap:8px;font-size:13px;color:#c3cdea}
+.shell-foot span{overflow-wrap:anywhere}
+.shell-foot button{justify-self:start;min-height:40px;padding:0 14px;border:1px solid #55648f;border-radius:9px;background:none;color:#fff;font:600 14px 'DM Sans',sans-serif;cursor:pointer}
+.shell-foot button:hover{background:#25325a}
+.shell-side :focus-visible,.shell-top :focus-visible{outline:3px solid #aab6ff!important;outline-offset:2px}
+.shell-top{display:none}
+.shell-shade{position:fixed;inset:0;z-index:55;background:#10183099}.shell-shade[hidden]{display:none}
+.shell-tabs{display:flex;gap:26px;padding:0 30px;background:#fff;border-bottom:1px solid #dbe2f0;overflow-x:auto;scrollbar-width:none;position:relative}
+.shell-tabs[hidden]{display:none}.shell-tabs::-webkit-scrollbar{display:none}
+.shell-tabs a{flex:none;padding:16px 0 13px;border-bottom:3px solid transparent;color:#44506d;font-size:15px;font-weight:600;text-decoration:none}
+.shell-tabs a:hover{color:#3747c4}.shell-tabs a[aria-current]{color:#3747c4;border-color:#4858d9}
+@media(max-width:900px){
+ .shell-host{padding-left:0}
+ .shell-side{width:min(284px,84vw);transform:translateX(-102%);visibility:hidden;transition:transform .18s,visibility .18s}
+ .shell-side.open{transform:none;visibility:visible}
+ .shell-side nav a{min-height:48px;font-size:16px}
+ .shell-top{display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:50;padding:6px 10px;background:#192443;color:#fff;font-size:18px}
+ .shell-open{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:9px;background:none;color:#fff;cursor:pointer}
+ .shell-tabs{padding:0 16px;gap:22px}
+}
+@media(prefers-reduced-motion:reduce){.shell-side{transition:none}}
+@media print{.shell-side,.shell-top,.shell-tabs{display:none}.shell-host{padding:0}}
+/* The same page edges, background, headings, buttons and boxes everywhere */
+body{background:#f6f8ff}
+.shell-host main{max-width:1500px;margin:0;padding:26px 30px 44px;width:auto}
+.shell-host :is(.page-heading,.rota-top,.payment-heading){display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 18px;padding:0;background:none;border:0;border-radius:0;box-shadow:none;overflow:visible}
+.shell-host :is(.page-heading,.rota-top,.payment-heading)::before,.shell-host .page-heading::after,.shell-host .rota-top::after,.shell-host .payment-heading::after{content:none}
+.shell-host main h1,.shell-host .page-heading h1#page-title{margin:0;font:800 28px/1.2 Manrope,'DM Sans',sans-serif;letter-spacing:-.6px;color:#192443}
+.shell-host :is(.page-heading,.rota-top,.payment-heading) p{margin:3px 0 0;font-size:14.5px;color:#55637d!important}
+.shell-host .page-heading .heading-actions{display:flex;gap:9px;flex-wrap:wrap}
+.shell-host :is(.button,.page-heading .heading-actions .button,.rota-toolbar button,.rota-toolbar .file-button,.besa-draft-bar button,.payment-actions button){min-height:42px;padding:8px 15px;border:1px solid #c9d2e6!important;border-radius:9px;background:#fff!important;color:#2c3a8f!important;box-shadow:none!important;font:700 14.5px 'DM Sans',sans-serif;transform:none}
+.shell-host :is(.button.primary,.page-heading .heading-actions .button.primary,.rota-toolbar button.primary){background:#4858d9!important;border-color:#4858d9!important;color:#fff!important}
+.shell-host :is(.button,button):disabled{opacity:.5;cursor:not-allowed}
+.shell-host :is(.panel,.rota-toolbar,.besa-draft-bar,.payment-mapping,.payment-breakdown,.van-day-panel){border:1px solid #e1e7f2;border-radius:14px;box-shadow:none;background:#fff}
+.shell-host .panel-heading,.shell-host .panel-foot{background:none}
+.shell-host .rota-intro{border:0!important;border-radius:0;background:none!important;box-shadow:none;padding:0;margin:0 0 14px;color:#44506d!important;font-size:14.5px;line-height:1.5}
+.shell-host .rota-toolbar{display:flex;flex-wrap:wrap;align-items:end;gap:9px;padding:14px}
+.shell-host .rota-help{font-size:13px;color:#55637d}.shell-host .rota-help b{color:#192443}
+.shell-host .payment-actions{flex-wrap:wrap}
+.shell-host .payment-footer{border:0;text-align:left;font-size:13.5px}
+.shell-host :is(.small,.payment-hint,.besa-draft-message,.vehicle-help,.panel-foot,.vehicle-filters label,.vehicle-search-row label,.payment-fields label,.rota-toolbar label){font-size:13.5px!important}
+.shell-host :is(input,select):not([type=checkbox],[type=radio],.xlsx-rota *,.van-day-table *){font-size:16px;min-height:42px}
+.shell-host td,.shell-host .panel th{font-size:14px}
+.filter-box{border:1px solid #e1e7f2;border-radius:14px;background:#fff;margin:12px 0}.filter-box summary{padding:12px 16px;font-weight:700;color:#2c3a8f;cursor:pointer}.shell-host .vehicle-filters{border:0;background:none;padding:2px 16px 16px}
+.shell-host #activity .filters{display:flex;gap:14px;flex-wrap:wrap;align-items:end;padding:18px 20px}.shell-host #activity .filters label{display:grid;gap:5px;font-weight:700;font-size:13.5px}
+.shell-host .main-footer{border:0;margin-top:20px}
+.shell-host>.p-shell,.shell-host main.p-shell{max-width:1500px}
+@media(max-width:900px){.shell-host main{padding:18px 16px 36px}.shell-host main h1,.shell-host .page-heading h1#page-title{font-size:25px}}
+/* Home */
+.home-people{display:contents!important}
+.home-needs{list-style:none;margin:0;padding:0}.home-needs li+li{border-top:1px solid #eef1f7}.home-needs li[hidden]{display:none}
+.home-needs a{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:48px;padding:6px 0;color:#192443;text-decoration:none;font-size:15px}
+.home-needs a:hover span{text-decoration:underline;text-underline-offset:3px}
+.home-needs strong{min-width:34px;padding:3px 10px;border-radius:99px;text-align:center;background:#fdeccb;color:#744a00;font-variant-numeric:tabular-nums}
+.home-needs .bad strong{background:#fbdcd9;color:#8f1f18}
+.home-list a{color:#192443;text-decoration:none}.home-list a:hover{text-decoration:underline}
+.home-list a.p-button{color:#fff}
+#home-dates{grid-column:1/-1}#home-dates .deadline-row{padding:11px 0}
+.home-list .p-actions a{color:#3747c4;font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:6px 8px 6px 0}
+/* Onboarding checklist */
+.p-shell button.p-tick{min-width:44px;padding:4px 10px;border-color:#c9d2e6;color:#55637d}.p-shell button.p-tick[aria-pressed=true]{background:#d9f3e6;border-color:#b5e0c8;color:#0f5c3c}
+.login-screen{background:#f6f8ff}.login-logo{border-radius:11px;display:block;margin-bottom:20px}.login-card h1{font-size:27px;letter-spacing:-.6px}.login-card .button.primary{background:#4858d9!important;box-shadow:none!important}

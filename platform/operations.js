@@ -65,7 +65,7 @@ export function screens({draw,tell,act,plain,table,head,card,openDriverFile,save
  }
  async function staff(){
   let all;try{all=await office('staff');}catch{return '';}
-  return card('Office users',h('p',{class:'p-note'},'Owner can do everything. Payroll handles pay and bank details. Onboarding handles checks and agreements. Operations handles incidents, training, announcements and equipment. Roles cover Driver Records only, not the older office pages.'),h('ul',{class:'p-list'},all.map(u=>h('li',{},h('span',{},u.email,h('small',{},u.me?'You':'')),h('span',{},pill(u.role,'info'),' ',plain('Change',()=>ask(u.email,[{name:'role',label:'Role',type:'select',options:['Owner','Payroll','Onboarding','Operations'],value:u.role}],'Save',async v=>{await office('staff.role',{user_id:u.user_id,role:v.role});await draw();})))))));
+  return card('Office users',h('p',{class:'p-note'},'Owner can do everything. Payroll handles pay and bank details. Onboarding handles checks and agreements. Operations handles incidents, training, announcements and equipment.'),h('ul',{class:'p-list'},all.map(u=>h('li',{},h('span',{},u.email,h('small',{},u.me?'You':'')),h('span',{},pill(u.role,'info'),' ',plain('Change',()=>ask(u.email,[{name:'role',label:'Role',type:'select',options:['Owner','Payroll','Onboarding','Operations'],value:u.role}],'Save',async v=>{await office('staff.role',{user_id:u.user_id,role:v.role});await draw();})))))));
  }
  return {incidents,training,announcements,equipment,reports,rates,staff};
 }
