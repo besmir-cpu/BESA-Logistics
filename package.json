@@ -10,8 +10,11 @@
     "test:browser": "playwright test tests/browser-smoke.spec.cjs tests/operations-platform.browser.spec.cjs tests/operations-dashboard.browser.spec.cjs tests/candidate-browser.spec.cjs tests/auth-reliability-browser.spec.cjs tests/foundations.browser.spec.cjs tests/payroll.browser.spec.cjs --workers=1 --reporter=line"
   },
   "dependencies": {
+    "@fontsource/great-vibes": "5.2.8",
     "@supabase/supabase-js": "2.117.3",
-    "exceljs": "4.4.0"
+    "exceljs": "4.4.0",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "5.4.394"
   },
   "devDependencies": {
     "@playwright/test": "1.58.2",

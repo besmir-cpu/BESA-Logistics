@@ -20,7 +20,7 @@ const mode=form=>{tabs.hidden=form;out.hidden=form;document.title=form?FORM:'BES
 let invite=(/^#invite=(.+)$/.exec(location.hash)||[])[1]||'';if(invite)history.replaceState(null,'',location.pathname);
 function welcome(){
  mode(true);
- show(h('h1',{},FORM),h('p',{},'Fill this in to drive with us. It takes about 20 minutes. You do not need a password or an account.'),card(h('h2',{},'Have these ready'),h('ul',{},['Your passport','Your driving licence','Your share code, if you do not have a British or Irish passport','Proof of address, less than 3 months old','Your addresses for the last 7 years','Bank details','Proof of your National Insurance number','Contact details for your next of kin'].map(t=>h('li',{},t))),h('p',{class:'p-note'},'Each step is saved, so you can stop and come back on this phone.'),go('Start',redeem,'p-primary')),h('p',{class:'p-note'},'This link is only for you. Do not share it. BESA keeps application details for 3 years.'));
+ show(h('h1',{},FORM),h('p',{},'Fill this in to drive with us. It takes about 20 minutes. You do not need a password or an account.'),card(h('h2',{},'Have these ready'),h('ul',{},['Your passport','Your driving licence','Your share code, if you do not have a British or Irish passport','Proof of address, less than 3 months old','Your addresses for the last 7 years','Bank details','Proof of your National Insurance number','Contact details for your next of kin'].map(t=>h('li',{},t))),h('p',{class:'p-note'},'Each step is saved, so you can stop and come back on this phone.'),go('Start',redeem,'p-primary')),h('p',{class:'p-note'},'This link is only for you. Do not share it. If you do not start with BESA, we keep your details for 3 years.'));
 }
 async function redeem(){
  const r=await fetch(URL_+'/functions/v1/besa-driver-invite',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({token:invite})}).catch(()=>{throw Error('No connection. Check your signal and try again.');});
@@ -83,15 +83,25 @@ async function pagePayment(id){
  return [h('p',{class:'doc-noprint'},h('a',{href:'#pay'},'← All payments')),paymentDocument(i,{evidence:e=>openMine(e).catch(x=>alert(x.message))}),i.queries.length?card(h('h2',{},'Your questions'),i.queries.map(q=>h('p',{},q.message,h('br'),h('span',{class:'p-note'},q.reply?'BESA: '+q.reply:'Waiting for a reply')))):'',h('div',{class:'p-actions',style:'margin-top:14px'},h('button',{type:'button',class:'p-primary',onclick:()=>query('invoice.query',id)},'Ask about this'),h('button',{type:'button',onclick:printDocument},'Save or print'))];
 }
 function pageDocuments(){return [h('h1',{},'Documents'),card(h('h2',{},'Agreements'),home.agreements.length?h('ul',{class:'p-list'},home.agreements.map(a=>h('li',{},h('span',{},h('a',{href:'#agreement/'+a.id},a.title),h('small',{},a.signed_at?'Signed '+day(a.signed_at)+(a.expires_on?' · renew by '+day(a.expires_on):''):'Read and sign')),pill(a.signed_at?'Signed':'To sign',a.signed_at?'good':'warn')))):h('p',{class:'p-note'},'Nothing to sign yet.')),card(h('h2',{},'Your uploads'),h('ul',{class:'p-list'},home.files.filter(f=>f.id).map(f=>h('li',{},h('span',{},FILES[f.kind],h('small',{},day(f.uploaded_at))),go('Open',()=>openMine(f.id),'p-link')))),home.files.length?'':h('p',{class:'p-note'},'Nothing uploaded yet.'))];}
+const fullName=()=>[home.person.first_name,home.person.last_name].filter(Boolean).join(' ').replace(/\s+/g,' ').trim();
+async function agreementFile(id){
+ const r=await portal('agreement.open',{id}),{data,error}=await db.storage.from('besa-agreements').download(r.path);if(error)throw Error('The document could not be loaded. Try again.');
+ // The signature covers this exact file, so check it is the published one.
+ if(await sha256(data)!==r.sha256)throw Error('This document does not match the published version. Do not sign it. Tell the office.');
+ return {data,bytes:new Uint8Array(await data.arrayBuffer()),sha:r.sha256};
+}
 function pageAgreement(id){
  const a=home.agreements.find(x=>x.id===id);if(!a)return [h('h1',{},'Not found'),h('a',{href:'#documents'},'Back')];
- let seen='';const form=formBox([{name:'agreed',label:'I have read this document and I agree to it',type:'checkbox',required:true},{name:'name',label:'Type your full name to sign',required:true,autocomplete:'name'}],'Sign',async v=>{await portal('agreement.sign',{id,name:v.name,agreed:v.agreed,sha256:seen});location.hash=starting()?'setup/'+steps.length:'documents';});
- const sign=card(h('h2',{},'Sign'),form);sign.hidden=true;const place=h('p');
- return [h('p',{},h('a',{href:starting()?'#setup/'+steps.length:'#documents'},'← Back')),h('h1',{},a.title),a.signed_at?h('p',{},pill('Signed '+day(a.signed_at),'good')):h('p',{class:'p-note'},'Open it and read it first. You can sign after that.'),card(go(a.signed_at?'Open document':'Load document',async()=>{
-  const r=await portal('agreement.open',{id}),{data,error}=await db.storage.from('besa-agreements').download(r.path);if(error)throw Error('The document could not be loaded. Try again.');
-  // The signature covers this exact file, so check it is the published one.
-  if(await sha256(data)!==r.sha256)throw Error('This document does not match the published version. Do not sign it. Tell the office.');
-  place.replaceChildren(h('a',{href:URL.createObjectURL(new Blob([data],{type:'application/pdf'})),target:'_blank',rel:'noopener',onclick:()=>{seen=r.sha256;if(!a.signed_at)sign.hidden=false;}},'Read '+a.title+' (PDF)'));},'p-primary'),place),sign];
+ const list=starting()?'setup/'+steps.length:'documents',top=[h('p',{},h('a',{href:'#'+list},'← All documents')),h('h1',{},a.title)];
+ if(a.signed_at)return [...top,h('p',{},pill('Signed '+day(a.signed_at),'good')),card(go('Open signed copy',async()=>(await import('/signing/signing.mjs')).openSigned(async()=>{const f=await agreementFile(id);return {bytes:f.bytes,details:{title:a.title,version:a.version,name:fullName(),at:a.signed_at,reference:home.profile.reference_no,fingerprint:f.sha}};}),'p-primary'))];
+ const waiting=home.agreements.filter(q=>!q.signed_at),box=h('div',{class:'pdf'},h('p',{class:'p-note'},'Loading the document…')),link=h('p'),name=fullName();let seen='';
+ const bar=h('div',{class:'signbar',hidden:true},h('div',{},h('span',{class:'signature'},name),h('small',{},name+' · '+day(new Date().toISOString()))),go('Sign here',async()=>{
+  if(!seen)throw Error('Wait for the document to load first.');await portal('agreement.sign',{id,name,agreed:true,sha256:seen});const next=waiting.find(q=>q.id!==id);location.hash=next?'agreement/'+next.id:list;},'p-primary'),h('p',{},'Tapping Sign here means you have read this document and agree to it.'));
+ (async()=>{try{
+  const f=await agreementFile(id),url=URL.createObjectURL(new Blob([f.bytes],{type:'application/pdf'})),ready=()=>{seen=f.sha;bar.hidden=false;};link.append(h('a',{href:url,target:'_blank',rel:'noopener',onclick:ready},'Open as PDF'));
+  try{const s=await import('/signing/signing.mjs');s.signatureFont();await s.showPdf(f.bytes,box);ready();}catch{box.replaceChildren(h('p',{},'This phone cannot show the document here. Tap Open as PDF to read it, then come back to sign.'));}
+ }catch(e){box.replaceChildren(h('p',{class:'p-alert'},e.message),go('Try again',draw));}})();
+ return [...top,h('p',{class:'p-note'},waiting.length===1?'This is the last one to sign.':waiting.length+' documents left to sign.'),link,box,bar];
 }
 const pages={home:pageHome,pay:pagePay,documents:pageDocuments,me:pageMe,you:single('you'),background:single('background'),work:single('work'),declarations:single('declarations'),kin:single('kin'),'right-to-work':single('right-to-work'),licence:single('licence'),bank:single('bank'),tax:single('tax'),incident:pageIncident,training:pageTraining,news:pageNews,help:pageHelp,scores:pageScores};
 async function draw(){

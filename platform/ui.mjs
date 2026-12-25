@@ -51,6 +51,17 @@ export async function prepare(file){
  canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.88));if(!blob)throw Error('This photo could not be read');
  return new File([blob],file.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'});
 }
+// Reads the PDFs inside a ZIP, so a whole set can be added from a phone in one go.
+export async function unzipPdfs(file){
+ const b=new Uint8Array(await file.arrayBuffer()),v=new DataView(b.buffer),out=[];let e=b.length-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw Error('This ZIP file could not be read');
+ let at=v.getUint32(e+16,true);
+ for(let n=v.getUint16(e+10,true);n>0;n--){
+  const method=v.getUint16(at+10,true),size=v.getUint32(at+20,true),long=v.getUint16(at+28,true),name=new TextDecoder().decode(b.subarray(at+46,at+46+long)),head=v.getUint32(at+42,true),start=head+30+v.getUint16(head+26,true)+v.getUint16(head+28,true);
+  at+=46+long+v.getUint16(at+30,true)+v.getUint16(at+32,true);if(!/\.pdf$/i.test(name)||/(^|\/)(__MACOSX|\.)/.test(name))continue;
+  const raw=new Blob([b.subarray(start,start+size)]),data=method===8?await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob():raw;out.push(new File([data],name.split('/').pop(),{type:'application/pdf'}));
+ }
+ if(!out.length)throw Error('There are no PDFs in this ZIP');return out;
+}
 const EXT={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
 export async function upload(client,bucket,folder,file){
  const path=(folder?folder+'/':'')+crypto.randomUUID()+'.'+(EXT[file.type]||'bin');
