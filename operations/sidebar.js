@@ -13,6 +13,8 @@
     {id:'vans',href:'rota.html#vans',icon:'▤',label:'Van Allocation'},
     {id:'payments',href:'payments.html',icon:'£',label:'Payments'},
     {id:'tracker',href:'payment-tracker.html',icon:'▥',label:'Payment Tracker'},
+    {id:'payroll',href:'payroll.html',icon:'∑',label:'Weekly Pay'},
+    {id:'records',href:'records.html',icon:'☰',label:'Driver Records'},
     {id:'compliance',href:'index.html#compliance',icon:'◷',label:'Compliance'},
     {id:'activity',href:'index.html#activity',icon:'≡',label:'Activity'}
   ];
@@ -21,6 +23,8 @@
     if (page === 'rota.html') return window.location.hash === '#vans' ? 'vans' : 'rota';
     if (page === 'payments.html') return 'payments';
     if (page === 'payment-tracker.html') return 'tracker';
+    if (page === 'payroll.html') return 'payroll';
+    if (page === 'records.html') return 'records';
     return '';
   }
   function updateSelected(sidebar) {

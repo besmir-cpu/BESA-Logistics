@@ -19,6 +19,15 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      # Artifacts on a public repository can be downloaded by other GitHub users.
+      # The owner is making it private later. Until then this warns on every run and
+      # the encrypted backup still runs, because no backup at all is worse.
+      # Remove continue-on-error once the repository is private.
+      - name: Warn while the repository is public
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/require-private-repository.mjs
       - run: npm ci --ignore-scripts
       - name: Find the previous successful encrypted backup
         id: previous

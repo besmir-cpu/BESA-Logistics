@@ -6,7 +6,7 @@ const root = new URL('../', import.meta.url);
 const read = path => readFileSync(new URL(path,root),'utf8');
 
 test('all current BESA public-facing pages load one shared design stylesheet', () => {
-  for (const name of ['index.html','rota.html','payments.html','payment-tracker.html','onboard.html']) {
+  for (const name of ['index.html','rota.html','payments.html','payment-tracker.html','payroll.html','records.html']) {
     const html=read(name);
     assert.equal((html.match(/besa-theme\.css\?v=horizon-1/g)||[]).length,1,name);
     assert.ok(html.includes('<meta name="viewport"'),name);

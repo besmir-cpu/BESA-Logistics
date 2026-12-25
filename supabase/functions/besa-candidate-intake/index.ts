@@ -4,8 +4,7 @@
 import {createClient} from 'npm:@supabase/supabase-js@2.117.3';
 
 const BUCKET='besa-candidate-private';
-const WEB_ORIGIN='https://besmir-cpu.github.io';
-const ALLOWED_ORIGINS=new Set([WEB_ORIGIN,'https://besalogistics.co.uk','https://www.besalogistics.co.uk','https://besalogistics.netlify.app']);
+const ALLOWED_ORIGINS=new Set(['https://besalogistics.co.uk','https://www.besalogistics.co.uk','https://besalogistics.netlify.app']);
 const LINK_BASE='https://besalogistics.co.uk/onboarding/#invite=';
 const MAX_FILE=8*1024*1024;
 const DOC_TYPES=new Set(['passport','right-to-work','driving-licence-front',
@@ -28,7 +27,7 @@ const text=(v,max=120)=>typeof v==='string'?v.trim().slice(0,max):'';
 function error(message,code=400){return {error:message,code};}
 function response(data,code=200,origin=''){
  const headers=new Headers(jsonHeaders);
- if(ALLOWED_ORIGINS.has(origin)||/^http:\/\/localhost(?::\d+)?$/.test(origin)){
+ if(ALLOWED_ORIGINS.has(origin)){
    headers.set('Access-Control-Allow-Origin',origin);
    headers.set('Access-Control-Allow-Headers','authorization,apikey,content-type');
    headers.set('Access-Control-Allow-Methods','POST, OPTIONS');
@@ -125,11 +124,15 @@ async function adminReview(req,data){
  return {invites:invites||[],documents:docs||[]};
 }
 async function adminView(req,data){
- await adminAuth(req);
+ const staff=await adminAuth(req);
  const driverId=text(data.driverId,80),fileId=text(data.fileId,80);
  const {data:file,error:fileErr}=await adminDb.from('besa_candidate_documents')
   .select('driver_id,storage_path,original_name').eq('id',fileId).eq('driver_id',driverId).maybeSingle();
  if(fileErr||!file)throw error('Document not found or access denied',404);
+ // Record who opened an identity document. No record, no access.
+ const {error:logErr}=await adminDb.from('besa_document_access_log')
+  .insert({document_id:fileId,driver_id:driverId,viewed_by:staff.id});
+ if(logErr)throw error('Could not record this document view, so it was not opened',503);
  const {data:link,error:signErr}=await adminDb.storage.from(BUCKET)
   .createSignedUrl(file.storage_path,60);
  if(signErr||!link?.signedUrl)throw error('Could not create a private document link',503);
@@ -251,7 +254,7 @@ Deno.serve(async(req)=>{
  const origin=req.headers.get('origin')||'';
  if(req.method==='OPTIONS'){
   const h=new Headers(jsonHeaders);
-  if(ALLOWED_ORIGINS.has(origin)||/^http:\/\/localhost(?::\d+)?$/.test(origin)){
+  if(ALLOWED_ORIGINS.has(origin)){
    h.set('Access-Control-Allow-Origin',origin);
    h.set('Access-Control-Allow-Headers','authorization,apikey,content-type');
    h.set('Access-Control-Allow-Methods','POST, OPTIONS');
@@ -259,11 +262,13 @@ Deno.serve(async(req)=>{
   }
   return new Response(null,{status:204,headers:h});
  }
- if(origin&&!ALLOWED_ORIGINS.has(origin)&&!/^http:\/\/localhost(?::\d+)?$/.test(origin))
+ if(origin&&!ALLOWED_ORIGINS.has(origin))
    return response({error:'Origin not permitted'},403,origin);
  if(req.method!=='POST')return response({error:'Method not allowed'},405,origin);
  try{
-   const length=Number(req.headers.get('content-length')||'0');
+   const length=Number(req.headers.get('content-length'));
+   // A missing length would bypass the size limits below.
+   if(!Number.isSafeInteger(length)||length<=0)throw error('Request length required',411);
    if(length>9*1024*1024)throw error('Request too large',413);
    const multipart=(req.headers.get('content-type')||'').startsWith('multipart/form-data');
    if(multipart){

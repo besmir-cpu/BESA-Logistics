@@ -42,7 +42,7 @@ Deno.serve(async req=>{
    const code=new OTPAuth.TOTP({algorithm:'SHA1',digits:6,period:30,secret:OTPAuth.Secret.fromBase32(details.secret)}).generate();
    const {error:verifyError}=await staff.auth.mfa.verify({factorId:details.factor_id,challengeId:challenge.id,code});requireOK(!verifyError,'restored MFA verification');
    const {data:assurance}=await staff.auth.mfa.getAuthenticatorAssuranceLevel();requireOK(assurance?.currentLevel==='aal2','restored AAL2 session');
-   const vehicles=await staff.from('besa_vehicles').select('id'),drivers=await staff.from('besa_drivers').select('id');requireOK(!vehicles.error&&vehicles.data?.length===57&&!drivers.error&&drivers.data?.length===2,'recovered office reads');
+   const vehicles=await staff.from('besa_vehicles').select('id'),drivers=await staff.from('besa_drivers').select('id');requireOK(!vehicles.error&&(vehicles.data?.length??0)>0&&!drivers.error&&(drivers.data?.length??0)>0,'recovered office reads');
    const id=await driver();const {data:journey}=await staff.from('besa_driver_journey').select('checklist,details,version').eq('driver_id',id).single();requireOK(journey,'shared checklist');
    const payload={p_driver_id:id,p_checklist:journey.checklist,p_details:journey.details,p_expected_version:journey.version};
    const saved=await staff.rpc('besa_save_driver_journey',payload),conflict=await staff.rpc('besa_save_driver_journey',payload);

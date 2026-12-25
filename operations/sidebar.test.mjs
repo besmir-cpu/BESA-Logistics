@@ -53,11 +53,11 @@ function simulate(pathname,hash=''){
   return {body,document,window,listeners,sidebar:body.children[0],
     links:body.children[0].querySelectorAll('nav a[data-standalone-page]')};
 }
-test('Rota has the same nine links as the dashboard sidebar',()=>{
+test('Rota has the same eleven links as the dashboard sidebar',()=>{
   const {body,sidebar,links}=simulate('/BESA-Logistics/rota.html');
   assert.ok(body.classList.contains('besa-standalone-nav'));
   assert.ok(sidebar.className.includes('sidebar'));
-  assert.equal(links.length,9);
+  assert.equal(links.length,11);
   assert.ok(links.some(x=>x.href==='index.html#drivers'));
   assert.ok(links.some(x=>x.href==='index.html#vehicles'));
   assert.ok(links.some(x=>x.href==='payments.html'));
@@ -77,14 +77,14 @@ test('Van Allocation tab stays highlighted when user changes hash',()=>{
     .map(x=>x.dataset.standalonePage),['rota']);
 });
 test('Payments pages keep correct sidebar selected section',()=>{
-  for(const [page,expected] of [['payments.html','payments'],['payment-tracker.html','tracker']]){
+  for(const [page,expected] of [['payments.html','payments'],['payment-tracker.html','tracker'],['payroll.html','payroll'],['records.html','records']]){
     const {links}=simulate('/BESA-Logistics/'+page);
     assert.deepEqual(links.filter(x=>x.attributes['aria-current']==='page')
       .map(x=>x.dataset.standalonePage),[expected]);
   }
 });
 test('every standalone office page includes sidebar resources',()=>{
-  for(const name of ['rota.html','payments.html','payment-tracker.html']){
+  for(const name of ['rota.html','payments.html','payment-tracker.html','payroll.html','records.html']){
     const html=read(name);
     assert.ok(html.includes('operations/sidebar.css?v=2'),name+' CSS');
     assert.ok(html.includes('operations/sidebar.js?v=2'),name+' JS');

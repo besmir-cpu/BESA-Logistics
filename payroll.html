@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#222e60"><title>BESA Logistics | Weekly Pay</title>
+<link rel="stylesheet" href="driver/portal.css"><link rel="stylesheet" href="rota/rota-v2.css">
+<link rel="stylesheet" href="payments/payments.css">
+<link rel="stylesheet" href="besa-theme.css?v=horizon-1">
+<link rel="stylesheet" href="operations/diagnostics.css?v=1">
+<link rel="stylesheet" href="payroll/payroll.css?v=1">
+<script defer src="operations/diagnostics.js?v=1"></script>
+<script defer src="operations/quick-nav.js?v=1"></script>
+<link rel="stylesheet" href="operations/sidebar.css?v=2">
+<link rel="stylesheet" href="operations/draft-controls.css?v=1">
+<script type="module" src="operations/draft-controls.mjs?v=2"></script>
+<script defer src="operations/sidebar.js?v=2"></script>
+<script type="module" src="payroll/office.js?v=1"></script>
+</head><body>
+<header class="top"><div class="brand"><span class="monogram">B</span><span><strong>BESA LOGISTICS</strong><small>OPERATIONS CONTROL</small></span></div>
+<a href="index.html" class="top-link">← Dashboard</a></header>
+<main class="payment-shell">
+<div class="payment-heading"><div><p class="eyebrow">BESA OPERATIONS · FINANCE</p>
+<h1>Weekly pay</h1><p>Work out each driver’s pay from the Amazon file and your approved entries.</p></div>
+<div class="payment-heading-side"><span class="payment-status-pill">DRAFT · NOT FOR PAYMENT</span></div></div>
+<nav class="operation-tabs" aria-label="Operations sections">
+<a href="rota.html">Rota</a><a href="rota.html#vans">Van Allocation</a><a href="payments.html">Working hours</a><a href="payment-tracker.html">Payment Tracker</a><a href="payroll.html" aria-current="page">Weekly Pay</a></nav>
+<section class="payment-mapping" aria-label="Files for this week">
+<div class="payment-fields">
+<label>Week starting (Sunday) <input id="pay-week" type="date"></label>
+<label>Ridealong pay (£) <input id="pay-ridealong" inputmode="decimal" value="117.00"></label>
+<label>1. Amazon Service Details <input id="pay-service" type="file" accept=".xlsx,.csv"></label>
+<label>2. Approved entries <input id="pay-entries" type="file" accept=".xlsx,.csv"></label>
+</div>
+<div id="pay-map" class="payment-fields pay-map" hidden></div>
+<p class="payment-hint" id="pay-files">Entries cover ridealongs, app training, lead pay, extras, deductions and damage. Last week’s “carried over” file can be added on top.</p>
+<div class="payment-actions"><button type="button" id="pay-register" class="secondary">Load approved deductions</button><button type="button" id="pay-template" class="secondary">Blank entries file</button><button type="button" id="pay-clear" class="secondary">Clear this week</button></div>
+</section>
+<p id="pay-message" class="payment-message" role="status" aria-live="polite"></p>
+<section id="pay-results" hidden>
+<div id="pay-verdict" class="pay-verdict"></div>
+<div class="payment-kpis"><article><span>Total to pay</span><strong id="pay-total"></strong></article><article><span>Drivers</span><strong id="pay-drivers"></strong></article><article><span>Paid days</span><strong id="pay-days"></strong></article><article><span>Damage and deductions taken</span><strong id="pay-taken"></strong></article></div>
+<details class="payment-checks" id="pay-issues-box"><summary id="pay-issues-title"></summary><ul id="pay-issues"></ul></details>
+<div class="payment-breakdown">
+<div class="payment-summary-head"><label>Find driver <input id="pay-search" type="search" placeholder="Search driver…"></label>
+<div class="payment-actions"><button type="button" id="pay-export" class="secondary">Pay sheet</button><button type="button" id="pay-carry" class="secondary">Carried over</button><button type="button" id="pay-documents" class="secondary">Create payment documents</button></div></div>
+<div class="payment-table-wrap"><table class="payment-table pay-table"><thead><tr><th>Driver</th><th>Days</th><th>Ridealongs</th><th>Pay before</th><th>Deductions</th><th>Damage</th><th>To pay</th></tr></thead><tbody id="pay-rows"></tbody></table></div></div>
+</section>
+<dialog id="pay-statement" aria-labelledby="pay-statement-name"><div id="pay-statement-body"></div>
+<div class="payment-actions pay-statement-actions"><button type="button" id="pay-print" class="secondary">Print or save PDF</button><button type="button" id="pay-close" class="secondary">Close</button></div></dialog>
+<footer class="payment-footer">BESA Logistics · Files are read on this device. Nothing is stored until you choose Save securely, and nothing here sends money.</footer>
+</main></body></html>

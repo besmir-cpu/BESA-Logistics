@@ -56,7 +56,7 @@ jobs:
         if: always()
         shell: bash
         run: |
-          for origin in https://besalogistics.co.uk https://besmir-cpu.github.io; do
+          for origin in https://besalogistics.co.uk https://www.besalogistics.co.uk; do
             echo "CORS check: $origin"
             curl -sS -D /tmp/besa-cors-headers -o /dev/null -X OPTIONS \
               -H "Origin: $origin" \
