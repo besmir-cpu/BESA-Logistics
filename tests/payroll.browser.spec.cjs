@@ -7,6 +7,7 @@ const entries='Driver,Type,Date,Amount,Hours,Reason,Evidence,Mentor\nSynthetic T
 const file=(name,text)=>({name,mimeType:'text/csv',buffer:Buffer.from(text)});
 async function open(page){
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+ await page.addInitScript(()=>{window.besaClient={auth:{getSession:async()=>({data:{session:{access_token:'x',user:{id:'synthetic',email:'admin@example.test'}}},error:null})}};});
  await page.goto(base+'payroll.html');await page.locator('#pay-week').fill('2026-12-13');await page.locator('#pay-week').blur();return errors;
 }
 test('a week is calculated, explained and carried over',async({page})=>{

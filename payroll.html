@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#222e60"><title>BESA Logistics | Weekly Pay</title>
+<meta name="theme-color" content="#222e60"><title>BESA Logistics office</title>
 <link rel="stylesheet" href="driver/portal.css"><link rel="stylesheet" href="rota/rota-v2.css">
 <link rel="stylesheet" href="payments/payments.css">
 <link rel="stylesheet" href="besa-theme.css?v=horizon-1">
@@ -8,20 +8,14 @@
 <link rel="stylesheet" href="payroll/payroll.css?v=1">
 <script defer src="operations/diagnostics.js?v=1"></script>
 <script defer src="operations/quick-nav.js?v=1"></script>
-<link rel="stylesheet" href="operations/sidebar.css?v=2">
 <link rel="stylesheet" href="operations/draft-controls.css?v=1">
 <script type="module" src="operations/draft-controls.mjs?v=2"></script>
-<script defer src="operations/sidebar.js?v=2"></script>
 <script type="module" src="payroll/office.js?v=1"></script>
+<link rel="stylesheet" href="operations/shell.css?v=1">
+<script type="module" src="operations/shell.mjs?v=1"></script>
 </head><body>
-<header class="top"><div class="brand"><span class="monogram">B</span><span><strong>BESA LOGISTICS</strong><small>OPERATIONS CONTROL</small></span></div>
-<a href="index.html" class="top-link">← Dashboard</a></header>
 <main class="payment-shell">
-<div class="payment-heading"><div><p class="eyebrow">BESA OPERATIONS · FINANCE</p>
-<h1>Weekly pay</h1><p>Work out each driver’s pay from the Amazon file and your approved entries.</p></div>
-<div class="payment-heading-side"><span class="payment-status-pill">DRAFT · NOT FOR PAYMENT</span></div></div>
-<nav class="operation-tabs" aria-label="Operations sections">
-<a href="rota.html">Rota</a><a href="rota.html#vans">Van Allocation</a><a href="payments.html">Working hours</a><a href="payment-tracker.html">Payment Tracker</a><a href="payroll.html" aria-current="page">Weekly Pay</a></nav>
+<div class="payment-heading"><div><h1>Work out pay</h1><p>From the Amazon file and your approved entries. If your pay sheet is already finished, use Load pay sheet instead.</p></div></div>
 <section class="payment-mapping" aria-label="Files for this week">
 <div class="payment-fields">
 <label>Week starting (Sunday) <input id="pay-week" type="date"></label>

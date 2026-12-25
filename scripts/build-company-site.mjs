@@ -36,15 +36,14 @@ function copyAssets(folder){
     const destination=resolve(office,folder,item);mkdirSync(resolve(destination,'..'),{recursive:true});cpSync(path,destination);
   }
 }
-for(const folder of ['operations','driver-journey','rota','payments','payroll','platform'])copyAssets(folder);
+for(const folder of ['operations','rota','payments','payroll','platform'])copyAssets(folder);
 mkdirSync(resolve(office,'driver'),{recursive:true});cpSync('driver/portal.css',resolve(office,'driver/portal.css'));
-mkdirSync(resolve(office,'recruitment'),{recursive:true});cpSync('recruitment/rules.mjs',resolve(office,'recruitment/rules.mjs'));
 mkdirSync(resolve(office,'vendor'),{recursive:true});
 cpSync('node_modules/@supabase/supabase-js/dist/umd/supabase.js',resolve(office,'vendor/supabase.js'));
 cpSync('vendor/exceljs.min.js',resolve(office,'vendor/exceljs.min.js'));
 cpSync('vendor/LICENSES.txt',resolve(office,'vendor/LICENSES.txt'));
-for(const name of ['candidate-onboarding.js','candidate-onboarding.css'])cpSync(name,resolve(onboarding,name));
-cpSync('candidate-onboarding.html',resolve(onboarding,'index.html'));
+// The first registration form lived here. Its links have all expired; drivers now register in the portal.
+writeFileSync(resolve(onboarding,'index.html'),plainPage('This form has moved','Please ask your BESA contact for a new registration link.'));
 const portal=resolve(output,'portal');mkdirSync(portal,{recursive:true});
 for(const name of ['index.html','portal.js','setup.js','portal.css'])cpSync('portal/'+name,resolve(portal,name));
 for(const name of ['ui.mjs','document.mjs','document.css'])cpSync('platform/'+name,resolve(portal,name));

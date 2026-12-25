@@ -24,8 +24,8 @@ jobs:
           }
           rc=0
           check https://besalogistics.co.uk/ 'BESA' || rc=1
-          check https://besalogistics.co.uk/onboarding/ 'candidate-form' || rc=1
-          check https://besalogistics.co.uk/onboarding/candidate-onboarding.js 'candidate' || rc=1
+          check https://besalogistics.co.uk/onboarding/ 'This form has moved' || rc=1
+          check https://besalogistics.co.uk/office/operations/shell.mjs 'MENU' || rc=1
           check https://besalogistics.co.uk/office/ 'login-screen' || rc=1
           check https://besalogistics.co.uk/office/app.js 'renderActiveView' || rc=1
           check https://besalogistics.co.uk/office/rota.html 'Rota' || rc=1

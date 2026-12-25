@@ -66,10 +66,10 @@ test('Invalid workspace names and keys rejected before requests',async()=>{
   await assert.rejects(loadDraft('rota','../../private'),/Invalid saved draft key/);
 });
 test('No XLSX megabyte download at initial page load',()=>{
-  for(const file of ['index.html','rota.html','payments.html']){
+  for(const file of ['index.html','rota.html','payroll.html']){
     assert.ok(!read(file).includes('src="https://cdn.jsdelivr.net/npm/exceljs'),file);
   }
-  for(const file of ['rota/preview-v2.js','rota/van-allocation.js','payments/summary.js','driver-journey/office.js']){
+  for(const file of ['rota/preview-v2.js','rota/van-allocation.js']){
     assert.ok(read(file).includes('loadExcelJS'),file);
   }
   assert.ok(read('operations/lazy-excel.mjs').includes('script.async=true'));
@@ -82,7 +82,7 @@ test('No repetitive full dashboard redraw and page-specific lazy sections',()=>{
   assert.ok(s.includes('besa:load-metric'));
 });
 test('All office trackers provide protected saving and local diagnostics',()=>{
-  for(const file of ['rota.html','payments.html','payment-tracker.html']){
+  for(const file of ['rota.html','payroll.html']){
     const html=read(file);
     assert.ok(html.includes('operations/draft-controls.mjs'),file);
     assert.ok(html.includes('operations/diagnostics.js'),file);

@@ -4,29 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const edge=read('supabase/functions/besa-candidate-intake/index.ts');
-const html=read('candidate-onboarding.html');
-const frontend=read('candidate-onboarding.js');
 
-test('candidate intake only accepts a 256-bit private fragment link',()=>{
- assert.ok(frontend.includes('location.hash'));
- assert.ok(frontend.includes("new URLSearchParams"));
- assert.ok(frontend.includes('[A-Za-z0-9_-]{43}'));
- assert.ok(!frontend.includes('localStorage'));
- assert.ok(!frontend.includes('sessionStorage'));
- assert.ok(!frontend.includes('SUPABASE_SERVICE_ROLE_KEY'));
- assert.ok(!frontend.includes('getPublicUrl'));
-});
-test('form is self-hosted with strict private document access and no analytics',()=>{
- assert.ok(html.includes('candidate-onboarding.css'));
- assert.ok(html.includes('meta name="referrer" content="no-referrer"'));
- assert.ok(html.includes("default-src 'none'"));
- assert.ok(!html.includes('fonts.googleapis.com'));
- assert.ok(!html.includes('cdn.jsdelivr'));
- for(const name of ['first_name','last_name','date_of_birth','email','phone','address_1','city','postcode','licence_type','licence_expiry','right_to_work_type']) {
-  assert.ok(html.includes('name="'+name+'"'),name);
- }
- for(const kind of ['passport','right-to-work','driving-licence-front','driving-licence-back'])assert.ok(html.includes('data-doc="'+kind+'"'));
-});
 test('Edge function gates admin and applicant capabilities independently',()=>{
  for(const action of ["case 'create':","case 'revoke':","case 'admin-review':","case 'admin-view':","case 'status':","case 'submit':"])assert.ok(edge.includes(action),action);
  assert.ok(edge.includes('adminAuth(req)'));

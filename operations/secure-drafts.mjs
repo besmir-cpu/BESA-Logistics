@@ -30,14 +30,14 @@ async function authenticated(){
   const client=await secureClient();
   const {data,error}=await client.auth.getSession();
   if(error)throw error;
-  if(!data.session?.user)throw new Error('Sign into the BESA dashboard as an administrator first, then return here.');
+  if(!data.session?.user)throw new Error('Please sign in again.');
   if(sessionOwner!==data.session.user.id){knownVersions.clear();sessionOwner=data.session.user.id;}
   // The database independently checks administrator membership on every read/write.
   const {data:admin,error:adminError}=await client.from('besa_admins')
     .select('email').eq('email',String(data.session.user.email||'').toLowerCase()).limit(1);
   if(adminError||!admin?.length)throw new Error('Administrator access is required.');
   const {data:assurance,error:mfaError}=await client.auth.mfa.getAuthenticatorAssuranceLevel();
-  if(mfaError||assurance?.currentLevel!=='aal2')throw new Error('Complete two-step verification in the main BESA dashboard, then return here.');
+  if(mfaError||assurance?.currentLevel!=='aal2')throw new Error('Please sign in again with your authenticator code.');
   return client;
 }
 function keyFor(workspace,key){

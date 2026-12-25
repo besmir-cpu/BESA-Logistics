@@ -42,8 +42,8 @@ test('Admin password sign-in calls Supabase Auth, then still checks database adm
   await page.locator('#password-login-submit').click();
   await expect.poll(()=>page.evaluate(()=>window.__testSignIn?.email)).toBe('admin@example.test');
   await expect.poll(()=>events.includes('admin-check')).toBeTruthy();
-  await expect(page.locator('#set-password-open')).toBeVisible({timeout:12000});
-  await page.locator('#set-password-open').click();
+  await expect(page.locator('#app-shell')).toBeVisible({timeout:12000});
+  await page.evaluate(()=>{location.hash='password';});
   await expect(page.locator('#set-password-dialog')).toBeVisible();
   await page.locator('#set-password-value').fill('another-test-only-passphrase');
   await page.locator('#set-password-confirm').fill('another-test-only-passphrase');

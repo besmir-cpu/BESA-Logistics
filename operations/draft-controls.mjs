@@ -72,7 +72,7 @@ historyBtn.addEventListener('click',()=>run(async(bridge,identity,expected)=>{
 }));
 function mount(){
   if(document.getElementById('besa-draft-bar'))return;
-  bar.id='besa-draft-bar';document.querySelector('.operation-tabs,.tracker-nav')?.after(bar);refresh();
+  bar.id='besa-draft-bar';document.querySelector('.rota-top,.payment-heading')?.after(bar);refresh();
 }
 for(const event of ['besa:draft-state','besa:draft-context','hashchange'])window.addEventListener(event,refresh);
 window.addEventListener('beforeunload',event=>{if(hasUnsaved()){event.preventDefault();event.returnValue='';}});

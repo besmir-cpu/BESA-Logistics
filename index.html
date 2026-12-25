@@ -4,47 +4,44 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#222e60">
-  <title>Besa Logistics · Operations</title>
+  <title>BESA Logistics office</title>
   <link rel="stylesheet" href="styles.css?v=operations-20261017">
 <link rel="stylesheet" href="operations/auth-reliability.css?v=2">
   <script defer src="vendor/supabase.js"></script>
   <script defer src="config.js?v=freeze-page-4"></script>
   <link rel="stylesheet" href="operations/mfa.css?v=1">
   <script defer src="operations/mfa.js?v=1"></script>
-  <script defer src="app.js?v=operations-20261022"></script>
-  <!-- Excel importer is now loaded on demand, reducing initial page weight. -->
-  <script type="module" src="driver-journey/office.js?v=3"></script>
-  <link rel="stylesheet" href="driver-journey/profile.css?v=2">
-  <link rel="stylesheet" href="driver-journey/candidate-invitations.css?v=1">
+  <script type="module" src="operations/shell.mjs?v=1"></script>
+  <script defer src="app.js?v=platform-1"></script>
 <link rel="stylesheet" href="besa-theme.css?v=horizon-1">
 <link rel="stylesheet" href="operations/diagnostics.css?v=1">
 <script defer src="operations/diagnostics.js?v=1"></script>
 <script defer src="operations/quick-nav.js?v=1"></script>
 <link rel="stylesheet" href="operations/dashboard.css?v=2">
+<link rel="stylesheet" href="platform/platform.css?v=2">
+<link rel="stylesheet" href="operations/shell.css?v=1">
+<script type="module" src="operations/home.mjs?v=1"></script>
 </head>
 <body>
   <section id="login-screen" class="login-screen">
     <div class="login-card">
-      <div class="brand-mark">B</div><p class="eyebrow">BESA LOGISTICS</p>
-      <h1>Your operation,<br>in one place.</h1><p class="muted">Fleet, drivers and the dates that keep you moving.</p>
+      <img src="/favicon.svg" alt="" width="44" height="44" class="login-logo"><h1>BESA Logistics office</h1>
       <div id="live-login-panel">
-        <p class="small muted">Real business records require a verified BESA administrator account. Sign in below to open your operations workspace.</p>
         <form id="password-login-form">
-          <label for="password-login-email">Administrator email</label>
+          <label for="password-login-email">Email</label>
           <input id="password-login-email" type="email" autocomplete="username" placeholder="you@besalogistics.org" required maxlength="254">
           <label for="password-login-password">Password</label>
           <input id="password-login-password" type="password" autocomplete="current-password" required minlength="8" maxlength="128">
-          <button class="button primary full" id="password-login-submit" type="submit">Sign in with password <span aria-hidden="true">→</span></button>
+          <button class="button primary full" id="password-login-submit" type="submit">Sign in</button>
         </form>
         <details id="email-link-login">
-          <summary>Don't have a password yet? Use a one-time email link</summary>
+          <summary>Email me a sign-in link instead</summary>
           <form id="login-form">
-            <label for="login-email">Administrator email</label><input id="login-email" type="email" autocomplete="email" placeholder="you@besalogistics.org" required maxlength="254">
-            <button type="submit" class="button full" id="login-submit">Send secure sign-in email <span aria-hidden="true">↗</span></button>
+            <label for="login-email">Email</label><input id="login-email" type="email" autocomplete="email" placeholder="you@besalogistics.org" required maxlength="254">
+            <button type="submit" class="button full" id="login-submit">Send link</button>
           </form>
-          <p class="small muted">Use the most recent email only. Sending several links can make an earlier one invalid. Once logged in, choose <strong>Set login password</strong> for faster access next time.</p>
+          <p class="small muted">Use the newest email only. An earlier link stops working when you ask for another.</p>
         </details>
-        <p class="small muted">If your account doesn't have a password, use the email link once to set it. No public sign-up is available.</p>
       </div>
       <section id="mfa-panel" hidden aria-labelledby="mfa-title">
         <h2 id="mfa-title">Two-step verification</h2>
@@ -61,187 +58,70 @@
   </section>
 
   <div id="app-shell" hidden>
-    <aside class="sidebar">
-      <a class="brand" href="#dashboard"><span class="brand-mark">B</span><span>Besa Logistics<small>OPERATIONS</small></span></a>
-      <p class="nav-label">WORKSPACE</p>
-      <nav aria-label="Main navigation">
-        <a href="#dashboard" data-page="dashboard"><span aria-hidden="true">◫</span>Overview</a>
-        <a href="#vehicles" data-page="vehicles"><span aria-hidden="true">▱</span>Vehicles<span id="nav-vehicle-count" class="nav-count">0</span></a>
-        <a href="#drivers" data-page="drivers"><span aria-hidden="true">♙</span>Drivers & Onboarding<span id="nav-driver-count" class="nav-count">0</span></a>
-        <a href="rota.html"><span aria-hidden="true">▦</span>Rota / Scheduling</a>
-        <a href="rota.html#vans"><span aria-hidden="true">▤</span>Van Allocation</a>
-        <a href="payments.html"><span aria-hidden="true">£</span>Payments</a>
-        <a href="payment-tracker.html"><span aria-hidden="true">▥</span>Payment Tracker</a>
-        <a href="payroll.html"><span aria-hidden="true">∑</span>Weekly Pay</a>
-        <a href="records.html"><span aria-hidden="true">☰</span>Driver Records</a>
-        <a href="#compliance" data-page="compliance"><span aria-hidden="true">◷</span>Compliance</a>
-        <a href="#activity" data-page="activity"><span aria-hidden="true">≡</span>Activity</a>
-      </nav>
-      <div class="sidebar-bottom"><span class="connection-dot"></span><span id="connection-label">Connecting…</span><p>Built for the road ahead.</p></div>
-    </aside>
-    <div class="workspace">
-      <header class="topbar"><span class="breadcrumb">Workspace <span>/</span> <strong id="breadcrumb-page">Overview</strong></span><div class="account"><span id="account-email"></span><button type="button" class="button quiet" id="set-password-open" hidden>Set login password</button><button class="button quiet" id="signout-button">Sign out</button></div></header>
       <main id="main">
-        <div class="page-heading"><div><p class="eyebrow" id="page-eyebrow">YOUR DAILY PICTURE</p><h1 id="page-title">Operations overview</h1><p id="page-description" class="muted">A clear view of your fleet and the people behind it.</p></div><div class="heading-actions"><button class="button quiet" id="refresh-button">↻ Refresh</button><button class="button primary" id="primary-add">+ Add vehicle</button></div></div>
+        <div class="page-heading"><div><h1 id="page-title">Home</h1><p id="page-description" class="muted"></p></div><div class="heading-actions"><button class="button quiet" id="refresh-button">Refresh</button><button class="button primary" id="primary-add" hidden>Add vehicle</button></div></div>
         <p id="global-status" role="status" aria-live="polite" class="feedback" hidden></p>
-        <section id="setup-panel" class="setup-panel" hidden><h2>Your workspace needs its database setup</h2><p id="setup-description">The database connection is not ready yet. No records have been changed.</p><button id="setup-retry" class="button primary">Check again</button></section>
+        <section id="setup-panel" class="setup-panel" hidden><h2>The office could not be opened</h2><p id="setup-description">The database connection is not ready yet. No records have been changed.</p><button id="setup-retry" class="button primary">Check again</button></section>
         <div id="loading-state" class="empty" hidden>Loading your workspace…</div>
         <div id="data-content" hidden>
-          <section id="dashboard" class="page-section">
-            <p class="dashboard-date" id="dashboard-today"></p>
-            <div class="stats-grid">
-              <a class="stat dashboard-stat" data-dashboard-view="vehicles" href="#vehicles"><div class="stat-label">Vehicles <span aria-hidden="true">▱</span></div><strong id="kpi-vehicles">0</strong><p id="kpi-vehicle-note">Across your fleet</p><span class="stat-action">Open records →</span></a>
-              <a class="stat dashboard-stat" data-dashboard-view="drivers" href="#drivers"><div class="stat-label">Active drivers <span aria-hidden="true">♙</span></div><strong id="kpi-drivers">0</strong><p id="kpi-driver-note">Ready to get moving</p><span class="stat-action">Open records →</span></a>
-              <a class="stat dashboard-stat" data-dashboard-view="mot" href="#compliance"><div class="stat-label">MOT attention <span aria-hidden="true">◷</span></div><strong id="kpi-mot" class="amber-text">0</strong><p>Overdue, due within 30 days or missing</p><span class="stat-action">Open records →</span></a>
-              <a class="stat dashboard-stat" data-dashboard-view="service" href="#compliance"><div class="stat-label">Service attention <span aria-hidden="true">⚒</span></div><strong id="kpi-service">0</strong><p>Dates, mileage or missing schedule</p><span class="stat-action">Open records →</span></a>
-            </div>
-            <nav class="daily-priorities" aria-label="Daily priorities">
-              <a href="#compliance" data-dashboard-view="cover"><strong id="priority-cover">0</strong><span>Tax & insurance deadlines</span><span aria-hidden="true">→</span></a>
-              <a href="#compliance" data-dashboard-view="driver-checks"><strong id="priority-drivers">0</strong><span>Driver check deadlines</span><span aria-hidden="true">→</span></a>
-              <a href="#vehicles" data-dashboard-view="vehicle-review"><strong id="priority-data">0</strong><span>Vehicle records to review</span><span aria-hidden="true">→</span></a>
-            </nav>
-            <section class="operations-shortcuts" aria-label="Operations workspaces">
-              <a class="operations-shortcut" href="rota.html"><span class="shortcut-symbol" aria-hidden="true">▦</span><span><strong>Rota & Scheduling</strong><small>4-week planner · weekly targets</small></span><span class="shortcut-arrow" aria-hidden="true">↗</span></a>
-              <a class="operations-shortcut" href="rota.html#vans"><span class="shortcut-symbol" aria-hidden="true">▤</span><span><strong>Van Allocation</strong><small>Vehicle status · driver allocation</small></span><span class="shortcut-arrow" aria-hidden="true">↗</span></a>
-              <a class="operations-shortcut" href="payments.html"><span class="shortcut-symbol" aria-hidden="true">£</span><span><strong>Payments</strong><small>Working-hours import · review only</small></span><span class="shortcut-arrow" aria-hidden="true">↗</span></a>
-              <a class="operations-shortcut" href="payment-tracker.html"><span class="shortcut-symbol" aria-hidden="true">▥</span><span><strong>Payment Tracker</strong><small>Weekly Google Sheet copy & paste</small></span><span class="shortcut-arrow" aria-hidden="true">↗</span></a>
-              <a class="operations-shortcut" href="#drivers"><span class="shortcut-symbol" aria-hidden="true">♧</span><span><strong>Drivers & onboarding</strong><small>One driver profile · recruitment tasks · evidence</small></span><span class="shortcut-arrow" aria-hidden="true">↗</span></a>
+          <section id="dashboard" class="page-section p-shell">
+            <div id="home-stop"></div>
+            <section class="p-card"><h2>Needs you</h2>
+              <ul class="home-needs" id="home-needs">
+                <li><a data-dashboard-view="mot" href="#compliance"><span>Vans with an MOT due, overdue or not recorded</span><strong id="kpi-mot">0</strong></a></li>
+                <li><a data-dashboard-view="service" href="#compliance"><span>Vans with a service due, overdue or not recorded</span><strong id="kpi-service">0</strong></a></li>
+                <li><a data-dashboard-view="cover" href="#compliance"><span>Road tax or insurance ending</span><strong id="priority-cover">0</strong></a></li>
+                <li><a data-dashboard-view="vehicle-review" href="#vehicles"><span>Vans with details missing</span><strong id="priority-data">0</strong></a></li>
+              </ul>
+              <p class="p-empty" id="home-clear" hidden>Nothing needs you right now.</p>
             </section>
-            <div class="overview-grid">
-              <article class="panel"><div class="panel-heading"><div><h2>Needs attention</h2><p class="muted small">Fleet deadlines and driver checks · <span id="upcoming-count"></span></p></div><a href="#compliance" data-dashboard-view="attention" class="text-link">View all ↗</a></div><div id="upcoming-list"></div></article>
-              <article class="panel"><div class="panel-heading"><h2>Fleet at a glance</h2><span class="pill neutral">LIVE RECORDS</span></div><div id="fleet-breakdown"></div><div class="panel-foot"><a id="missing-mot-note" data-dashboard-view="missing-mot" href="#vehicles" class="text-link"></a><a href="#vehicles" class="text-link">Manage fleet ↗</a></div></article>
+            <div class="p-grid">
+              <div id="home-people" class="p-grid home-people"></div>
+              <section class="p-card home-list"><h2>Fleet</h2>
+                <ul class="p-list" id="fleet-breakdown"></ul>
+                <div class="p-actions"><a href="#vehicles" data-dashboard-view="vehicles">See vehicles</a><a href="#vehicles" id="missing-mot-note" data-dashboard-view="missing-mot"></a></div>
+              </section>
+              <section class="p-card home-list" id="home-dates"><h2>Next van dates</h2><div id="upcoming-list"></div>
+                <div class="p-actions"><a href="#compliance" data-dashboard-view="attention" id="upcoming-count"></a></div>
+              </section>
             </div>
-            <article class="panel"><div class="panel-heading"><div><h2>Recent changes</h2><p class="muted small">Saved updates across your workspace</p></div><a href="#activity" class="text-link">View activity ↗</a></div><div id="recent-activity"></div></article>
           </section>
 
           <section id="vehicles" class="page-section" hidden>
             <div class="vehicle-controls">
               <div class="vehicle-search-row"><label class="search"><span class="sr-only">Search vehicles</span><input id="vehicle-search" type="search" placeholder="Search Van Reg, VIN, ownership or notes…"></label><label>Table view<select id="vehicle-view"><option value="daily">Daily view · 9 columns</option><option value="full">Full register · 27 columns</option></select></label><button class="button" id="export-vehicles">Export CSV</button></div>
-              <div class="vehicle-filters" aria-label="Vehicle filters">
+              <details class="filter-box" id="vehicle-filter-box" open><summary>Filters</summary><div class="vehicle-filters" aria-label="Vehicle filters">
                 <label>Fleet status<select id="vehicle-filter"><option value="">All current statuses</option><option value="__operational__">Operational vehicles</option><option>Active</option><option>Needs review</option><option>In maintenance</option><option>Off hire</option><option>SORN</option><option>Personal</option><option>Archived</option></select></label>
                 <label>Ownership<select id="vehicle-ownership-filter"><option value="">All owners</option></select></label>
                 <label>MOT<select id="vehicle-mot-filter"><option value="">All MOT dates</option><option value="overdue">Overdue</option><option value="soon">Due within 30 days</option><option value="current">More than 30 days</option><option value="missing">Missing MOT date</option></select></label>
                 <label>Service status<select id="vehicle-service-filter"><option value="">All service statuses</option><option>Overdue</option><option>Due soon</option><option>OK</option><option>Missing service data</option><option>Missing service intervals</option><option>Check data</option><option>Not in service</option></select></label>
                 <label>Action needed<select id="vehicle-attention-filter"><option value="">All actions</option><option value="review">Operational records to review</option><option>Urgent review</option><option>Complete data</option><option>Due soon / update reading</option><option>OK</option><option>Not in service</option></select></label>
                 <button type="button" class="button quiet" id="reset-vehicle-filters">Clear filters</button>
-              </div>
-              <p class="small muted vehicle-help">Choose Edit vehicle beside a registration to update its details. Headings stay visible as you scroll through the table.</p>
+              </div></details>
+              <p class="small muted vehicle-help">Tap a registration to change its details.</p>
             </div>
             <article class="panel table-panel"><div class="table-wrap vehicle-scroll" id="vehicle-scroll" role="region" tabindex="0" aria-label="Vehicle records, scroll to view more rows and columns"><table><caption class="sr-only">Vehicle records</caption><thead><tr id="vehicle-headings"></tr></thead><tbody id="vehicle-rows"></tbody></table></div><div id="vehicle-empty" class="empty" hidden>No vehicles match. Try another search or add a vehicle.</div><div class="table-footer" id="vehicle-count"></div></article>
           </section>
 
-          <section id="drivers" class="page-section" hidden>
-            <section class="journey-intro">
-              <div><span class="journey-eyebrow">YOUR TEAM, ONE PLACE</span><h2>Drivers & recruitment</h2>
-              <p>Add a driver once, then follow recruitment checks, training, ridealongs and evidence from their profile.</p></div>
-              <div class="journey-head-actions">
-                <button id="journey-import-open" type="button" class="button">Import tracker spreadsheets</button>
-                <span id="journey-storage-mode" class="journey-mode">Checklist setup required</span>
-              </div>
-            </section>
-            <div class="journey-kpis" aria-label="Driver onboarding overview">
-              <article><span>Total drivers</span><strong id="journey-all-count">0</strong></article>
-              <article><span>Onboarding</span><strong id="journey-open-count">0</strong></article>
-              <article><span>Active</span><strong id="journey-active-count">0</strong></article>
-              <article><span>Missing checklist items</span><strong id="journey-todo-count">—</strong></article>
-            </div>
-            <p id="journey-status" class="journey-message" role="status" aria-live="polite"></p>
-            <div id="journey-import-panel" class="journey-import-panel" hidden>
-              <strong>Import your existing Google trackers (local review)</strong>
-              <p>Download each sheet as Microsoft Excel (.xlsx), then import here. Matching uses unique contact details where available. No bulk driver records are created or overwritten automatically.</p>
-              <div class="journey-import-controls"><label class="button" for="journey-recruit-file">Recruitment tracker XLSX<input id="journey-recruit-file" type="file" accept=".xlsx" hidden></label>
-                <label class="button" for="journey-onboard-file">Onboarding tracker XLSX<input id="journey-onboard-file" type="file" accept=".xlsx" hidden></label>
-                <button type="button" class="button" id="journey-import-close">Close</button></div>
-              <div id="journey-import-results"></div>
-            </div>
-            <div class="journey-view-controls" role="group" aria-label="Driver view">
-              <div class="journey-view-tabs">
-                <button type="button" id="journey-show-tracker" class="active" aria-pressed="true">▦ Recruitment tracker</button>
-                <button type="button" id="journey-show-drivers" aria-pressed="false">♙ Driver list</button>
-              </div>
-              <div class="journey-tracker-actions">
-                <span>Click a coloured cell to update a recruitment task · click a name for the driver profile</span>
-                <button type="button" class="button quiet" id="journey-reload-progress">Reload saved progress</button><button type="button" class="button" id="journey-export-tracker">↓ Export tracker CSV</button>
-              </div>
-            </div>
-            <div class="toolbar"><label class="search"><span class="sr-only">Search drivers</span><input id="driver-search" type="search" placeholder="Search name, email or phone…"></label><label><span class="sr-only">Driver status</span><select id="driver-filter"><option value="">All statuses</option><option>Active</option><option>Onboarding</option><option>Inactive</option><option>Archived</option></select></label><button class="button" id="export-drivers">Export CSV</button></div>
-            <section id="journey-tracker-section" class="journey-tracker-section">
-              <div class="journey-tracker-caption"><span class="journey-tracker-dot" aria-hidden="true"></span><strong>Driver Recruitment Tracker</strong>
-                <span id="journey-tracker-count">0 drivers</span><small>Tasks follow your Google Sheet headings</small></div>
-              <div class="journey-tracker-scroll" tabindex="0" role="region" aria-label="Scrollable driver recruitment tracker spreadsheet">
-                <table class="journey-tracker-sheet" aria-label="Driver recruitment tracker">
-                  <thead><tr>
-                    <th class="journey-col-driver" scope="col">Driver</th><th class="journey-col-phone" scope="col">Phone Number</th>
-                    <th scope="col">Requirements</th><th scope="col">SAM First Part</th>
-                    <th scope="col">Amazon Account</th><th scope="col">Accurate DBS</th>
-                    <th scope="col">Amiigo Training</th><th scope="col">Sam 2nd Part</th>
-                    <th class="journey-col-notes" scope="col">Notes</th><th class="journey-col-status" scope="col">Status</th>
-                  </tr></thead>
-                  <tbody id="journey-tracker-body"></tbody>
-                </table>
-              </div>
-              <div id="journey-tracker-empty" class="journey-tracker-empty" hidden>No drivers match this search.</div>
-              <p class="journey-tracker-footnote">Updates to the task cells are only permanent when secure checklist storage is enabled. Recruitment Status is separate from the official BESA driver account status.</p>
-            </section>
-            <article id="journey-driver-list" class="panel table-panel" hidden><div class="table-wrap"><table><caption class="sr-only">Driver records</caption><thead><tr><th>Driver</th><th>Contact</th><th>Assigned vehicle</th><th>Licence expiry</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody id="driver-rows"></tbody></table></div><div id="driver-empty" class="empty" hidden>No drivers match. Add your first driver to get started.</div><div class="table-footer" id="driver-count"></div></article>
-          </section>
-
           <section id="compliance" class="page-section" hidden>
-            <div class="toolbar"><label class="search"><span class="sr-only">Search compliance</span><input id="compliance-search" type="search" placeholder="Search registration or driver…"></label><label><span class="sr-only">Record group</span><select id="compliance-group"><option value="">Fleet & drivers</option><option value="cover">Tax & insurance</option><option value="drivers">Driver checks</option></select></label><label><span class="sr-only">Requirement</span><select id="compliance-requirement"><option value="">All requirements</option><option>MOT</option><option>Service</option><option>Road tax</option><option>Insurance</option><option>Driving licence</option><option>Right to work</option></select></label><label><span class="sr-only">Compliance status</span><select id="compliance-filter"><option value="attention">Needs attention</option><option value="all">All recorded schedules</option><option value="overdue">Overdue</option><option value="soon">Due soon · dates or mileage</option><option value="missing">Missing dates / mileage</option></select></label></div>
+            <div class="toolbar"><label class="search"><span class="sr-only">Search compliance</span><input id="compliance-search" type="search" placeholder="Search registration…"></label><label><span class="sr-only">Record group</span><select id="compliance-group"><option value="">All dates</option><option value="cover">Tax & insurance</option></select></label><label><span class="sr-only">Requirement</span><select id="compliance-requirement"><option value="">All requirements</option><option>MOT</option><option>Service</option><option>Road tax</option><option>Insurance</option></select></label><label><span class="sr-only">Compliance status</span><select id="compliance-filter"><option value="attention">Needs attention</option><option value="all">All recorded schedules</option><option value="overdue">Overdue</option><option value="soon">Due soon · dates or mileage</option><option value="missing">Missing dates / mileage</option></select></label></div>
             <article class="panel table-panel"><div class="table-wrap"><table><caption class="sr-only">Compliance deadlines</caption><thead><tr><th>Record</th><th>Requirement</th><th>Due date</th><th>Timing</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody id="compliance-rows"></tbody></table></div><div class="empty" id="compliance-empty" hidden>No deadlines match this view.</div><div class="panel-foot muted small">Off-hire, SORN, personal and archived vehicles are excluded from reminders. Dates are compared with today's date in the UK.</div></article>
           </section>
 
-          <section id="activity" class="page-section" hidden><article class="panel"><div class="panel-heading"><h2>Activity log</h2><span class="muted small">Latest 100 changes</span></div><div class="filters"><label>Search activity<input id="activity-search" type="search" placeholder="Record or editor…"></label><label>Record type<select id="activity-entity"><option value="">All records</option><option value="besa_vehicles">Vehicles</option><option value="besa_drivers">Drivers</option></select></label><span id="activity-count" class="muted small" role="status"></span></div><div id="activity-list"></div></article></section>
+          <section id="activity" class="page-section" hidden><article class="panel"><div class="filters"><label>Search activity<input id="activity-search" type="search" placeholder="Record or editor…"></label><label>Record type<select id="activity-entity"><option value="">All records</option><option value="besa_vehicles">Vehicles</option><option value="besa_drivers">Drivers</option></select></label><span id="activity-count" class="muted small" role="status"></span></div><div id="activity-list"></div></article></section>
         </div>
-        <footer class="main-footer"><span>Besa Logistics · Operations</span><span id="last-updated">Your changes save to your workspace</span></footer>
+        <footer class="main-footer"><span id="last-updated"></span></footer>
       </main>
-    </div>
   </div>
 
-  <dialog id="driver-profile" aria-labelledby="driver-profile-title">
-    <header class="journey-profile-heading">
-      <div><p class="journey-eyebrow">BESA DRIVER PROFILE</p><h2 id="driver-profile-title">Driver</h2>
-        <span id="driver-profile-subtitle"></span></div>
-      <button type="button" id="driver-profile-close" class="journey-close" aria-label="Close driver profile">×</button>
-    </header>
-    <div class="journey-profile-nav" role="tablist" aria-label="Profile sections">
-      <button type="button" class="active" role="tab" aria-selected="true" data-journey-tab="overview">Overview</button>
-      <button type="button" role="tab" aria-selected="false" data-journey-tab="recruitment">Recruitment checklist</button>
-      <button type="button" role="tab" aria-selected="false" data-journey-tab="evidence">Documents & evidence</button>
-      <button type="button" role="tab" aria-selected="false" data-journey-tab="invitation">Candidate invitation</button>
-    </div>
-    <div class="journey-profile-body">
-      <section id="journey-panel-overview" class="journey-pane"></section>
-      <section id="journey-panel-recruitment" class="journey-pane" hidden></section>
-      <section id="journey-panel-evidence" class="journey-pane" hidden></section>
-      <section id="journey-panel-invitation" class="journey-pane" hidden>
-        <h3>Invite a candidate to upload their details</h3>
-        <p class="journey-profile-note">Driver registration has moved to Driver Records. Open this driver there to send their private link.</p>
-        <div class="journey-invite-action"><button type="button" class="button primary" id="journey-create-invite">Open in Driver Records</button>
-          <span>Send the link directly to the candidate. Anyone with the link can submit information until it expires, so do not share it publicly.</span></div>
-        <p class="journey-message" id="journey-invite-message" role="status" aria-live="polite"></p>
-        <div id="journey-invite-link" class="journey-invite-link" hidden></div>
-        <h3>Invitation status</h3><div id="journey-invite-list"></div>
-        <h3>Candidate submitted information</h3><div id="journey-invite-details"></div>
-        <h3>Private candidate documents</h3><div id="journey-invite-files"></div>
-        <p class="journey-profile-note warn">These are unverified candidate-submitted records. Review original evidence and complete statutory right-to-work checks before confirming eligibility or making a driver Active. They are not automatically copied to SAM.</p>
-      </section>
-      <p id="driver-profile-feedback" class="journey-message" role="status" aria-live="polite"></p>
-    </div>
-    <footer class="journey-profile-footer">
-      <button id="driver-profile-export" type="button" class="button">↓ Export checklist draft</button>
-      <button id="driver-profile-edit" type="button" class="button">Edit driver details</button>
-      <button id="driver-profile-done" type="button" class="button primary">Done</button>
-    </footer>
-  </dialog>
   <dialog id="set-password-dialog" aria-labelledby="set-password-heading">
     <form id="set-password-form">
       <div class="dialog-heading">
-        <div><p class="eyebrow">YOUR ADMINISTRATOR ACCOUNT</p><h2 id="set-password-heading">Set your sign-in password</h2></div>
+        <div><h2 id="set-password-heading">Set your sign-in password</h2></div>
         <button type="button" class="icon-button" id="set-password-close" aria-label="Close password form">×</button>
       </div>
       <div class="besa-password-content">
-        <p>Your existing verified BESA account can use a password instead of waiting for an email link next time. Use a unique password, at least 12 characters long. Your password is sent only to Supabase Auth, not saved in BESA's database or GitHub.</p>
+        <p>Use at least 12 characters, and a password you do not use anywhere else.</p>
         <label for="set-password-value">New password</label>
         <input id="set-password-value" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
         <label for="set-password-confirm">Confirm new password</label>
@@ -255,7 +135,7 @@
     </form>
   </dialog>
   <dialog id="record-dialog" aria-labelledby="dialog-title">
-    <form id="record-form"><div class="dialog-heading"><div><p class="eyebrow" id="dialog-eyebrow">FLEET RECORD</p><h2 id="dialog-title">Add vehicle</h2></div><button type="button" class="icon-button" id="close-dialog" aria-label="Close">×</button></div><div id="form-fields" class="form-grid"></div><p id="form-status" class="feedback" role="status" aria-live="polite"></p><div class="dialog-footer"><button type="button" class="button" id="cancel-dialog">Cancel</button><button class="button primary" id="save-record">Save vehicle</button></div></form>
+    <form id="record-form"><div class="dialog-heading"><div><h2 id="dialog-title">Add vehicle</h2></div><button type="button" class="icon-button" id="close-dialog" aria-label="Close">×</button></div><div id="form-fields" class="form-grid"></div><p id="form-status" class="feedback" role="status" aria-live="polite"></p><div class="dialog-footer"><button type="button" class="button" id="cancel-dialog">Cancel</button><button class="button primary" id="save-record">Save vehicle</button></div></form>
   </dialog>
   <noscript>This website needs JavaScript enabled to sign in and manage records.</noscript>
 </body>

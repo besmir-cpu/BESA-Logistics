@@ -1,12 +1,29 @@
 # BESA driver system
 
-Office: `/office/records.html` and `/office/payroll.html`. Drivers: `/portal/`. 
+Office: `/office/`. Drivers: `/portal/`.
+
+## One office, one menu
+
+`operations/shell.mjs` draws the only menu and `operations/shell.css` sets the only look. Add a page by adding a line to `MENU`; never give a page its own header or tabs.
+
+| Menu | Pages |
+|---|---|
+| Home | What needs doing across drivers, pay and fleet |
+| Drivers | Drivers, Checklist, Agreements, Training, Performance |
+| Rota | Rota, Van allocation |
+| Fleet | Vehicles, Due dates, Incidents, Equipment |
+| Pay | Invoices, Load pay sheet, Work out pay, Deductions |
+| Messages | Questions, Announcements, Driver help |
+| Reports | Reports, Activity log |
+| Settings | Company, rates, office users, password |
+
+Removed on 25 December 2026, because each repeated another page: the second Overview, the old Drivers & Onboarding area, Payments (work summary), Payment Tracker (the Google Sheet is the one in use) and the first registration form. Nothing was saved in them on the server except two empty driver checklists, which the Checklist page still uses. Old addresses redirect.
 
 ## What SAM has and where it is here
 
 | SAM | Here |
 |---|---|
-| Driver lists, onboarding progress | Driver Records, Drivers |
+| Driver lists, onboarding progress | Drivers |
 | Personal, operational, training, next of kin | Driver page, left side |
 | RTW, DVLA, KYC selfie, points, check code | Driver page; the driver sends, the office approves with a method, evidence and expiry |
 | Bank, NI, UTR, VAT, unlock | Bank and tax; masked, unlocking is logged, new bank details need a phone check |
@@ -20,11 +37,11 @@ Office: `/office/records.html` and `/office/payroll.html`. Drivers: `/portal/`.
 | Safety training | Training; the database marks the answers |
 | Announcements, devices | Announcements, Equipment |
 | Rate cards, admin fee | Settings, Rates; dated, past weeks never change |
-| Users and roles | Settings, Office users (Owner, Payroll, Onboarding, Operations). They cover these screens, not the older office pages |
+| Users and roles | Settings, Office users (Owner, Payroll, Onboarding, Operations). They cover these screens |
 
-| Dashboard cards | Overview; press a line to see those drivers |
+| Dashboard cards | Home; press a line to see those drivers |
 | Add New Driver, training date, invite | Drivers, Add new driver |
-| Add New Invoice, rate cards | Payments, New payment; Settings, Pay items |
+| Add New Invoice, rate cards | Pay, Invoices, New invoice; Settings, Pay items |
 | Performance | Performance; load the Amazon weekly CSV |
 | FAQ | Driver help |
 
@@ -36,7 +53,7 @@ Different on purpose: no VAT pot (VAT is paid to the driver), pay shown at £137
 
 ## Inviting a driver
 
-Driver Records, Drivers, Add new driver (or Invite link on an existing one). The office gets a private link to send on WhatsApp. It lasts 7 days, works once (with a ten minute retry), and a new link stops the old one. Only a hash is stored. The function `besa-driver-invite` swaps it for a sign-in, so no email sender is needed. The driver then completes 10 saved steps: details with 7 years of addresses, background check details, next of kin, passport and right to work, licence, bank, tax, experience and van, declarations, send.
+Drivers, Add new driver (or Invite link on an existing one). The office gets a private link to send on WhatsApp. It lasts 7 days, works once (with a ten minute retry), and a new link stops the old one. Only a hash is stored. The function `besa-driver-invite` swaps it for a sign-in, so no email sender is needed. The driver then completes 10 saved steps: details with 7 years of addresses, background check details, next of kin, passport and right to work, licence, bank, tax, experience and van, declarations, send.
 
 Like SAM there are two parts. Part 1: the driver sends their details, licence and right to work, the office checks them and presses Approve details. Part 2: the driver gets a link to sign the agreements, then the office presses Confirm onboarded. Nobody can sign before approval, and nobody is active before the documents are signed and every check is approved.
 

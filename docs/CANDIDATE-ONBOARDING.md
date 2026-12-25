@@ -1,5 +1,7 @@
 # BESA private candidate onboarding — release and operations guide
 
+> Retired on 25 December 2026. Drivers now register at `/portal/` (see DRIVER-SYSTEM.md). The page and its office screens are gone; the server function and tables stay, and hold no submissions.
+
 ## Staff workflow
 1. Sign into the existing BESA dashboard as an administrator. Under **Drivers & Onboarding**, add a new driver using their name and email with status **Onboarding**, then open their profile.
 2. Open **Candidate invitation** and choose **Generate private invitation link**. A 256-bit unpredictable token is generated on the server and stored only as a SHA-256 hash.

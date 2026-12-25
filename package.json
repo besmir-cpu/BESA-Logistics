@@ -7,7 +7,7 @@
   },
   "scripts": {
     "build": "node scripts/build-vendor.mjs && node scripts/build-company-site.mjs",
-    "test:browser": "playwright test tests/browser-smoke.spec.cjs tests/operations-platform.browser.spec.cjs tests/operations-dashboard.browser.spec.cjs tests/candidate-browser.spec.cjs tests/auth-reliability-browser.spec.cjs tests/foundations.browser.spec.cjs tests/payroll.browser.spec.cjs --workers=1 --reporter=line"
+    "test:browser": "playwright test tests/browser-smoke.spec.cjs tests/operations-platform.browser.spec.cjs tests/operations-dashboard.browser.spec.cjs tests/auth-reliability-browser.spec.cjs tests/foundations.browser.spec.cjs tests/payroll.browser.spec.cjs --workers=1 --reporter=line"
   },
   "dependencies": {
     "@fontsource/great-vibes": "5.2.8",

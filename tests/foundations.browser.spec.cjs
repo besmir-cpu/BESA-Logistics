@@ -1,17 +1,11 @@
 const {test,expect}=require('@playwright/test');
 const site=process.env.BESA_OFFICE_URL||'http://127.0.0.1:4174/office/';
 const driver={id:'10000000-0000-4000-8000-000000000001',first_name:'Synthetic',last_name:'Driver',status:'Onboarding'};
-async function setup(page,{enrol=false,aal='aal1',shared}={}){
+async function setup(page,{enrol=false,aal='aal1'}={}){
  const calls=[];
  await page.route('**/rest/v1/**',async route=>{
   const table=new URL(route.request().url()).pathname.split('/').pop();calls.push(table);
-  if(shared&&table==='besa_save_driver_journey'){
-   const p=route.request().postDataJSON();
-   if(p.p_expected_version!==shared.version)return route.fulfill({json:[{saved:false,conflict:true,current_version:shared.version}]});
-   shared.version++;shared.checklist=p.p_checklist;return route.fulfill({json:[{saved:true,conflict:false,current_version:shared.version}]});
-  }
-  if(shared?.fail&&table==='besa_driver_journey')return route.fulfill({status:403,json:{message:'Synthetic access failure'}});
-  const rows=table==='besa_admins'?[{email:'admin@example.test'}]:table==='besa_drivers'?[driver]:table==='besa_driver_journey'&&shared?[{driver_id:driver.id,checklist:shared.checklist,details:{},version:shared.version}]:[];
+  const rows=table==='besa_admins'?[{email:'admin@example.test'}]:table==='besa_drivers'?[driver]:[];
   await route.fulfill({json:rows});
  });
  await page.goto(site);
@@ -45,7 +39,7 @@ test('MFA blocks business reads and invalid codes; verified sessions open the wo
  await expect(page.locator('#mfa-status')).toContainText('could not be verified');
  expect(calls.filter(t=>t!=='besa_admins')).toEqual([]);
  await page.locator('#mfa-code').fill('123456');await page.locator('#mfa-verify').click();
- await expect(page.locator('#app-shell')).toBeVisible();await expect(page.locator('#nav-driver-count')).toHaveText('1');
+ await expect(page.locator('#app-shell')).toBeVisible();await expect(page.locator('#kpi-vehicles')).toHaveText('0');
 });
 test('human enrolment clears its setup key and QR after verification and supports sign-out',async({page})=>{
  await setup(page,{enrol:true});await expect(page.locator('#mfa-start')).toBeVisible();
@@ -54,25 +48,6 @@ test('human enrolment clears its setup key and QR after verification and support
  await expect(page.locator('#app-shell')).toBeVisible();
  await expect(page.locator('#mfa-secret')).toBeEmpty();await expect(page.locator('#mfa-qr')).not.toHaveAttribute('src');
  await page.locator('#signout-button').click();await expect(page.locator('#app-shell')).toBeHidden();
-});
-test('two editors preserve conflicts and failed refreshes keep their unsaved draft',async({browser})=>{
- const shared={version:0,checklist:{}};
- const a=await browser.newPage(),b=await browser.newPage();
- await setup(a,{aal:'aal2',shared});await setup(b,{aal:'aal2',shared});
- for(const page of [a,b]){await expect(page.locator('#app-shell')).toBeVisible();await page.locator('[data-page="drivers"]').click();await expect(page.locator('#journey-status')).not.toContainText('Local draft only');}
- await a.locator('[data-tracker-field="requirements"]').first().selectOption('Yes');
- await expect.poll(()=>shared.version).toBe(1);
- await b.locator('[data-tracker-field="sam1"]').first().selectOption('Done');
- await expect(b.locator('#journey-status')).toContainText('Another editor');
- expect(shared.checklist.requirements).toBe(true);expect(shared.checklist.sam1).not.toBe(true);
- shared.fail=true;await b.bringToFront();await b.evaluate(()=>{window.confirm=()=>true;});await b.locator('#journey-reload-progress').click();
- await expect(b.locator('#journey-status')).toContainText('draft was kept');
- await expect(b.locator('[data-tracker-field="sam1"]').first()).toHaveValue('Done');
- shared.fail=false;await b.locator('#journey-reload-progress').click();
- await expect(b.locator('#journey-status')).toContainText('reloaded');
- await expect(b.locator('[data-tracker-field="requirements"]').first()).toHaveValue('Yes');
- await expect(b.locator('[data-tracker-field="sam1"]').first()).not.toHaveValue('Done');
- await a.close();await b.close();
 });
 test('the production package enforces CSP and imports real XLSX through the self-hosted bundle',async({page,request})=>{
  const response=await request.get(site);

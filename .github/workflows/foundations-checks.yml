@@ -34,7 +34,7 @@ jobs:
           node --check operations/mfa.js
           node --experimental-strip-types --check supabase/functions/besa-encrypted-backup/index.ts
           node --experimental-strip-types --check supabase/functions/besa-recovery-validation/index.ts
-          node --test tests/*.test.mjs operations/*.test.mjs rota/*.test.mjs driver-journey/*.test.mjs payments/*.test.mjs recruitment/*.test.mjs payroll/*.test.mjs design/*.test.mjs
+          node --test tests/*.test.mjs operations/*.test.mjs rota/*.test.mjs platform/*.test.mjs payroll/*.test.mjs design/*.test.mjs
       - name: Test the driver database rules
         run: |
           bash tests/database/prepare.sh
@@ -60,7 +60,6 @@ jobs:
           BESA_OFFICE_URL: http://127.0.0.1:4174/office/
           BESA_PLATFORM_URL: http://127.0.0.1:4174/office/
           BESA_WORKSPACE_URL: http://127.0.0.1:4174/office/
-          BESA_CANDIDATE_URL: http://127.0.0.1:4174/onboarding/
           BESA_PRODUCTION_URL: http://127.0.0.1:4174/
         run: |
           npm run test:browser
