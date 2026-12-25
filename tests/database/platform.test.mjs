@@ -33,7 +33,7 @@ test('driver platform on a real database',{skip:!url},async t=>{
   for(const id of [service,billing])await office('agreement.publish',{id});
  });
  await t.test('a driver completes onboarding',async()=>{
-  await no(portal(A.user,'submit'),/Still to finish/);await no(office('driver.activate',{driver_id:A.driver}),/Not ready/);
+  await no(portal(A.user,'submit'),/Still to finish/);await no(office('driver.activate',{driver_id:A.driver}),/details first/);await no(office('driver.approve',{driver_id:A.driver}),/first: Personal details/);
   const details={date_of_birth:'1990-01-01',nationality:'British',phone:'07000000001',line1:'1 Test Road',city:'Maidstone',postcode:'me1 1aa',kin_name:'Test Kin',kin_relationship:'Parent',kin_phone:'07000000002'};
   await no(portal(A.user,'details.save',{...details,date_of_birth:'2015-01-01'}),/date of birth/);await portal(A.user,'details.save',details);
   const add=async(kind)=>{const path=A.driver+'/driver/'+kind;await file('besa-driver-private-evidence',path);await portal(A.user,'file.add',{kind,name:kind+'.jpg',path});};
@@ -46,9 +46,7 @@ test('driver platform on a real database',{skip:!url},async t=>{
   await no(portal(A.user,'bank.save',{holder:'S Driver',bank:'Test',sort_code:'12-34',account_number:'12345678'}),/6 digits/);
   await portal(A.user,'bank.save',{holder:'S Driver',bank:'Test Bank',sort_code:'12-34-56',account_number:'12345678'});
   await no(portal(A.user,'tax.save',{ni:'ZZ1'}),/National Insurance/);await portal(A.user,'tax.save',{ni:'AB 12 34 56 C',utr:'1234567890'});
-  await no(portal(A.user,'agreement.sign',{id:service,name:'Someone Else',sha256:sha,agreed:true}),/full name/);
-  await no(portal(A.user,'agreement.sign',{id:service,name:'Synthetic Driver',sha256:'b'.repeat(64),agreed:true}),/read the document/);
-  await portal(A.user,'agreement.sign',{id:service,name:'synthetic  driver',sha256:sha,agreed:true});await no(portal(A.user,'agreement.sign',{id:service,name:'Synthetic Driver',sha256:sha,agreed:true}),/already signed/);
+  await no(portal(A.user,'agreement.sign',{id:service,name:'Synthetic Driver',sha256:sha,agreed:true}),/approve your details/);
   await no(portal(A.user,'submit'),/Background and declarations/);for(const kind of ['proof-of-address','proof-of-ni'])await add(kind);await db.query("insert into besa_driver_applications(driver_id,background,work,declared_at) values($1,'{}','{}',now())",[A.driver]);
   await portal(A.user,'submit');assert.equal((await portal(A.user,'home')).profile.stage,'Awaiting approval');
  });
@@ -59,6 +57,10 @@ test('driver platform on a real database',{skip:!url},async t=>{
   await office('check.decide',check);await office('check.decide',{...check,kind:'licence',no_expiry:false,expires_on:'2031-01-01',method:'DVLA check code'});
   await no(office('bank.decide',{driver_id:A.driver,approve:true}),/phone/);await office('bank.decide',{driver_id:A.driver,approve:true,confirmed:true});
   assert.equal((await office('driver',{driver_id:A.driver})).finance.account_number,'•••• 5678');assert.equal((await office('driver.unlock',{driver_id:A.driver})).account_number,'12345678');
+  await no(office('driver.activate',{driver_id:A.driver}),/Approve the driver/);await office('driver.approve',{driver_id:A.driver});await no(office('driver.approve',{driver_id:A.driver}),/already approved/);await no(office('driver.activate',{driver_id:A.driver}),/Still to finish: Agreements/);
+  await no(portal(A.user,'agreement.sign',{id:service,name:'Someone Else',sha256:sha,agreed:true}),/full name/);
+  await no(portal(A.user,'agreement.sign',{id:service,name:'Synthetic Driver',sha256:'b'.repeat(64),agreed:true}),/read the document/);
+  await portal(A.user,'agreement.sign',{id:service,name:'synthetic  driver',sha256:sha,agreed:true});await no(portal(A.user,'agreement.sign',{id:service,name:'Synthetic Driver',sha256:sha,agreed:true}),/already signed/);
   await office('driver.activate',{driver_id:A.driver});assert.ok((await office('driver',{driver_id:A.driver})).events.some(e=>e.event==='Bank and tax details viewed'));
  });
  let ded,id;

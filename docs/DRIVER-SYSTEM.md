@@ -36,7 +36,9 @@ Different on purpose: no VAT pot (VAT is paid to the driver), pay shown at £137
 
 ## Inviting a driver
 
-Driver Records, Drivers, Add new driver (or Invite link on an existing one). The office gets a private link to send on WhatsApp. It lasts 7 days, works once (with a ten minute retry), and a new link stops the old one. Only a hash is stored. The function `besa-driver-invite` swaps it for a sign-in, so no email sender is needed. The driver then completes 11 saved steps: details with 7 years of addresses, background check details, next of kin, passport and right to work, licence, bank, tax, experience and van, declarations, agreements, send.
+Driver Records, Drivers, Add new driver (or Invite link on an existing one). The office gets a private link to send on WhatsApp. It lasts 7 days, works once (with a ten minute retry), and a new link stops the old one. Only a hash is stored. The function `besa-driver-invite` swaps it for a sign-in, so no email sender is needed. The driver then completes 10 saved steps: details with 7 years of addresses, background check details, next of kin, passport and right to work, licence, bank, tax, experience and van, declarations, send.
+
+Like SAM there are two parts. Part 1: the driver sends their details, licence and right to work, the office checks them and presses Approve details. Part 2: the driver gets a link to sign the agreements, then the office presses Confirm onboarded. Nobody can sign before approval, and nobody is active before the documents are signed and every check is approved.
 
 Unspent convictions are kept in their own column of `besa_driver_applications`. The office page never loads them until someone with the Owner or Onboarding role presses Open convictions answer, and every opening is recorded. The form tells applicants their details are kept for 3 years. Nothing is deleted automatically.
 
@@ -55,7 +57,7 @@ Drivers read each published agreement on the page and tap Sign here once. Their 
    Also check signed-in users cannot run functions they should not:
    `select p.oid::regprocedure from pg_proc p where p.pronamespace='public'::regnamespace and p.prosecdef and has_function_privilege('authenticated',p.oid,'execute');`
    Checked on the live database on 25 December 2026: every rule needs an administrator.
-4. Apply `20261225103000_document_log_mfa_payroll_drafts.sql`, `20261225120000_driver_platform.sql` and `20261225130000_driver_operations.sql` , `20261225140000_driver_extras.sql`, `20261225160000_driver_invites.sql` and `20261225180000_application_questions.sql`.
+4. Apply `20261225103000_document_log_mfa_payroll_drafts.sql`, `20261225120000_driver_platform.sql` and `20261225130000_driver_operations.sql` , `20261225140000_driver_extras.sql`, `20261225160000_driver_invites.sql`, `20261225180000_application_questions.sql` and `20261225200000_two_part_onboarding.sql`.
 5. Deploy the functions `besa-candidate-intake` and `besa-driver-account`.
 6. In Supabase: turn off public sign-ups, add `https://besalogistics.co.uk/portal/` as a redirect address, set up an email sender (SMTP), and put `{{ .Token }}` in the sign-in email so it contains the code.
 7. Deploy the website. In Settings, check the company details.
