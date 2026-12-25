@@ -15,7 +15,7 @@ test('Rota and Van Allocation keep the sidebar and grid responsive',async({page}
   await expect(page.locator('.besa-standalone-sidebar a[data-standalone-page="vans"]')).toHaveAttribute('aria-current','page');
   await page.locator('#show-rota-tab').click();
   await expect(page.locator('#rota-tab-panel')).toBeVisible();
-  await expect(page.locator('#besa-speed-button')).toBeVisible();
+  await expect(page.locator('#besa-speed-button')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 test('Payment Tracker draft edits survive failed secure load without backend migration',async({page})=>{

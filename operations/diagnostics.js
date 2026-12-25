@@ -51,7 +51,7 @@
     }
   });
   function mount(){
-    if(document.getElementById('besa-speed-button'))return;
+    if(document.getElementById('besa-speed-button')||!new URLSearchParams(location.search).has('speed'))return;
     const button=document.createElement('button');
     button.id='besa-speed-button';button.type='button';button.className='besa-speed-button';
     button.setAttribute('aria-label','Show local website speed diagnostics');

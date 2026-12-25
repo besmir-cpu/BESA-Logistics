@@ -9,3 +9,9 @@ test('typed questions are read and mistakes are explained',()=>{
  for(const [t,e] of [['',/at least one/],['- a',/Start/],['Q\n- a\n- b',/right one/],['Q\n* a\n* b',/more than one/]])assert.throws(()=>readQuestions(t),e);
 });
 test('spreadsheet exports cannot carry formulas',()=>{const t=csvText([['=1+1','-5.00','@x','a"b']]);assert.equal(t,'\uFEFF"\'=1+1","-5.00","\'@x","a""b"');});
+test('performance files are matched to pay names and unknown names are reported',async()=>{
+ const x=readFileSync(new URL('../platform/extras.js',import.meta.url),'utf8');
+ const {matchScores}=await import('data:text/javascript,'+encodeURIComponent("const nameKey=n=>String(n).replace(/\\s+/g,' ').trim().toLowerCase();"+x.slice(x.indexOf('export function matchScores'),x.indexOf('export function screens'))));
+ const r=matchScores([['Week 51'],['Delivery Associate','Transporter ID','DCR'],['ann  LEE','A1','99%'],['Who','A2','1%'],['','','']],[{id:'1',name:'Ann B Lee',pay_name:'Ann Lee'}]);
+ assert.deepEqual(r,{rows:[{driver_id:'1',scores:{'Transporter ID':'A1',DCR:'99%'}}],unmatched:['Who']});assert.throws(()=>matchScores([['a']],[]),/name column/);
+});

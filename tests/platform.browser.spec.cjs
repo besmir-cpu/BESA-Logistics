@@ -22,10 +22,10 @@ async function open(browser,who,aal,key,size){
   const send=(json,status=200)=>route.fulfill({status,headers:cors,json}),claims=JSON.parse(Buffer.from((q.headers().authorization||'').split('.')[1]||'e30','base64url'));
   const asUser=(sql,args)=>inTurn(async()=>{await db.query('begin');try{await db.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify(claims)]);await db.query('set local role authenticated');const r=await db.query(sql,args);await db.query('commit');return r;}catch(e){await db.query('rollback');throw e;}});
   try{
-   const rpc=/\/rest\/v1\/rpc\/(besa_office|besa_portal|besa_operations|besa_driver_operations)$/.exec(path);
+   const rpc=/\/rest\/v1\/rpc\/(besa_office|besa_portal|besa_operations|besa_driver_operations|besa_extras|besa_driver_extras)$/.exec(path);
    if(rpc){const b=q.postDataJSON();return send((await asUser(`select public.${rpc[1]}($1,$2) r`,[b.p_action,b.p_args])).rows[0].r);}
    if(path.endsWith('/functions/v1/besa-driver-account')&&q.postDataJSON().action==='code')return send({email:'try@example.test',code:'123456'});
-   if(path.endsWith('/functions/v1/besa-driver-account')){await db.query('select besa_link_driver_account($1,$2)',[q.postDataJSON().driverId,q.postDataJSON().driverId===DRIVER?USER:TRY]);return send({ok:true});}
+   if(path.endsWith('/functions/v1/besa-driver-account')){await db.query('select besa_link_driver_account($1,$2)',[q.postDataJSON().driverId,q.postDataJSON().driverId===DRIVER?USER:(await db.query('select id from auth.users u where lower(email)=(select lower(email) from besa_drivers where id=$1)',[q.postDataJSON().driverId])).rows[0]?.id||TRY]);return send({ok:true});}
    const sign=/\/storage\/v1\/object\/sign\/([^/]+)\/(.+)$/.exec(path);if(sign)return send({signedURL:'/object/sign/'+sign[1]+'/'+sign[2]+'?token=x'});
    const object=/\/storage\/v1\/object\/(?:authenticated\/)?([^/]+)\/(.+)$/.exec(path);
    if(object&&q.method()==='POST'){await asUser('insert into storage.objects(id,bucket_id,name) values($1,$2,$3)',[randomUUID(),object[1],object[2]]);files.set(object[2],q.postDataBuffer());return send({Id:'x',Key:object[2]});}
@@ -42,7 +42,7 @@ test('from invitation to paid, in the office and on the driver’s phone',async(
  o.page.setDefaultTimeout(8000);d.page.setDefaultTimeout(8000);const O=o.page,D=d.page,save=(p,name)=>p.getByRole('button',{name,exact:true}).click();
  await db.query("grant select,insert on storage.objects to authenticated");
  // Agreement: added, then published
- await O.goto(site+'office/records.html#agreements');await save(O,'Add agreement');await O.getByLabel('Title').fill('Service agreement');await O.getByLabel('PDF').setInputFiles(pick('a.pdf','application/pdf',pdf));await save(O,'Upload as draft');
+ await O.goto(site+'office/records.html#agreements');await save(O,'Add agreement');await O.getByLabel('Title').fill('Service agreement');await O.getByLabel('PDF *').setInputFiles(pick('a.pdf','application/pdf',pdf));await save(O,'Upload as draft');
  // The stub returns the same bytes the browser hashed.
  await expect(O.getByText('Draft',{exact:true})).toBeVisible();await save(O,'Publish');await expect(O.getByText('Published',{exact:true})).toBeVisible();
  await O.goto(site+'office/records.html#drivers');await O.getByRole('button',{name:/Not started/}).click();await save(O,'Start onboarding');await expect(O.locator('#p-alert')).toContainText('Onboarding started');
@@ -113,4 +113,19 @@ test('a test driver gets a code from the office and can type it in',async({brows
  await O.goto(site+'office/records.html#drivers');await O.getByRole('button',{name:'Add test driver'}).click();await O.getByLabel(/^Email/).fill('try@example.test');await O.getByRole('button',{name:'Create',exact:true}).click();await expect(O.locator('#p-alert')).toContainText('Test driver ready');await O.getByRole('link',{name:'Test One'}).click();await O.getByRole('button',{name:'Get sign-in code'}).click();await expect(O.locator('dialog[open]')).toContainText('123456');await O.getByRole('button',{name:'Done'}).click();
  const page=await (await browser.newContext({viewport:{width:390,height:844}})).newPage();let sent;await page.route('**/auth/v1/verify**',r=>{sent=r.request().postDataJSON();return r.fulfill({status:403,headers:{'access-control-allow-origin':'*'},json:{code:'otp_expired',message:'x'}});});
  await page.goto(site+'portal/');await page.getByLabel('Email address *').fill('Try@example.test');await page.getByRole('button',{name:'I already have a code'}).click();await page.getByLabel('Code *').fill('123 456');await page.getByRole('button',{name:'Sign in'}).click();await expect(page.locator('.p-status')).toContainText('did not work');expect(sent.token).toBe('123456');expect(sent.email).toBe('try@example.test');expect(o.errors).toEqual([]);
+});
+
+test('overview, new driver, typed payment, scores and help',async({browser})=>{
+ test.setTimeout(90000);
+ const o=await open(browser,ADMIN,'aal2','sb-xyicnwfwsmbfcputqrbn-auth-token',{width:1400,height:950}),d=await open(browser,USER,'aal1','besa-driver',{width:390,height:844}),O=o.page,D=d.page,box=O.locator('dialog[open]'),save=n=>O.getByRole('button',{name:n,exact:true}).click();
+ O.setDefaultTimeout(8000);D.setDefaultTimeout(8000);
+ await O.goto(site+'office/records.html');await expect(O.getByRole('heading',{name:'Overview'})).toBeVisible();await o.shot('office-6-overview');await save('Active');await expect(O.getByText('Showing: Active drivers')).toBeVisible();await expect(O.getByRole('link',{name:'Jordan Example'})).toBeVisible();
+ await save('Add new driver');await box.getByLabel('First name *').fill('Robin');await box.getByLabel('Last name *').fill('Sample');await box.getByLabel('Email *').fill('robin@example.test');await db.query('insert into auth.users values($1,$2) on conflict do nothing',['d3333333-3333-4333-8333-333333333333','robin@example.test']);await save('Add driver');await expect(O.locator('#p-alert')).toContainText('Robin Sample added');
+ await O.goto(site+'office/records.html#payments');await save('← Earlier');await save('New payment');await box.getByLabel('Driver *').selectOption({label:'Jordan Example'});await box.getByLabel(/Standard route/).fill('5');await box.getByLabel('Extra pay: what for?').fill('Van wash');await box.getByLabel('Extra pay (£)',{exact:true}).fill('10');await o.shot('office-7-new-payment');await save('Create draft');await expect(O.locator('#p-alert')).toContainText('Draft created');await expect(O.getByText('£683.50').first()).toBeVisible();
+ await O.goto(site+'office/records.html#performance');await O.getByLabel('Weekly performance file').setInputFiles(pick('s.csv','text/csv',Buffer.from('Delivery Associate,DCR,Packages\nJordan Example,99.1%,812\nNobody Known,90%,3\n')));await expect(O.locator('#p-alert')).toContainText('Not matched: Nobody Known');await expect(O.getByText('99.1%')).toBeVisible();
+ await O.goto(site+'office/records.html#agreements');await O.getByLabel('Agreement PDFs').setInputFiles([pick('01 Drug policy.pdf','application/pdf',pdf),pick('02 Self-billing agreement.pdf','application/pdf',pdf)]);await expect(O.locator('#p-alert')).toContainText('2 drafts added');await expect(O.getByText('Drug policy')).toBeVisible();
+ await O.goto(site+'office/records.html#driver/'+DRIVER);await expect(O.getByRole('heading',{name:'Performance'})).toBeVisible();await O.goto(site+'office/records.html#settings');await expect(O.getByRole('heading',{name:'Pay items'})).toBeVisible();await O.goto(site+'office/records.html#help');await expect(O.getByText('When will I see my pay?')).toBeVisible();
+ await D.goto(site+'portal/#help');await D.getByText('When will I see my pay?').click();await expect(D.getByText(/once the office publishes/)).toBeVisible();await D.goto(site+'portal/#scores');await expect(D.getByText('812')).toBeVisible();
+ await O.setViewportSize({width:390,height:844});for(const p of ['overview','performance','help']){await O.goto(site+'office/records.html#'+p);await O.waitForTimeout(300);expect(await O.evaluate(()=>document.documentElement.scrollWidth-innerWidth),p).toBeLessThanOrEqual(1);}
+ expect(o.errors).toEqual([]);expect(d.errors).toEqual([]);
 });

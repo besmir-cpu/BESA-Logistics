@@ -5,7 +5,7 @@ for(const width of [360,768,1440])test(`driver page, confirmed offer and contact
  await page.setViewportSize({width,height:width===360?640:900});const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(drivers);
  await expect(page.getByRole('heading',{level:1})).toHaveText('Delivery driver jobsAylesford, Kent');
- await expect(page.locator('.driver-rate')).toHaveText(/£140\.40base day rate · plus VAT where applicable/);
+ await expect(page.locator('.driver-rate')).toHaveText(/£140\.40base day rate from 3 January 2027 · plus VAT where applicable/);
  if(width===360){
   await expect(page.locator('.driver-rate')).toBeInViewport({ratio:1});
   const apply=page.locator('.hero-actions').getByRole('link',{name:'Apply to drive',exact:true});

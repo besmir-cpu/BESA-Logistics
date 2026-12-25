@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import pg from 'pg';
+const url=process.env.BESA_TEST_DB,ADMIN='11111111-1111-4111-8111-111111111111',U='c1111111-1111-4111-8111-111111111111';
+test('pay items, performance, help and driver invite',{skip:!url},async t=>{
+ const db=new pg.Client({connectionString:url});await db.connect();t.after(()=>db.end());
+ const as=async(sub,aal,fn,action,args={})=>{await db.query('begin');try{await db.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify({sub,aal})]);await db.query('set local role authenticated');const r=await db.query(`select public.${fn}($1,$2) r`,[action,args]);await db.query('commit');return r.rows[0].r;}catch(e){await db.query('rollback');throw e;}};
+ const x=(a,b)=>as(ADMIN,'aal2','besa_extras',a,b),no=(p,e)=>assert.rejects(p,e);
+ await no(x('driver.add',{email:'n@example.test',first_name:'Only'}),/last name/);
+ const id=(await x('driver.add',{email:'New@Example.test',first_name:'New',last_name:'Person',role:'Lead driver',training_at:'2027-01-05T09:00',training_location:'DME4'})).id;await no(x('driver.add',{email:'new@example.test',first_name:'A',last_name:'B'}),/already/);
+ const two=(await x('driver.add',{email:'same@example.test',first_name:'New',last_name:'Person'})).id;
+ const get=d=>as(ADMIN,'aal2','besa_office','driver',{driver_id:d});assert.equal((await get(id)).profile.role,'Lead driver');assert.equal((await get(two)).profile.pay_name,null);
+ const day=async on=>(await x('cards',{on})).find(c=>c.name==='Standard route').pence;assert.equal(await day('2026-12-20'),13770);assert.equal(await day('2027-01-03'),14040);
+ await x('card.save',{name:'Garage day',pence:9000,hours:6});await no(x('card.save',{name:'garage day',pence:1}),/already/);const cards=await x('cards');await no(x('card.archive',{id:cards.find(c=>c.name==='Ridealong').id}),/cannot/);await x('card.archive',{id:cards.find(c=>c.name==='Garage day').id});
+ await db.query('insert into auth.users values($1,$2)',[U,'new@example.test']);await db.query('select besa_link_driver_account($1,$2)',[id,U]);
+ for(const v of ['98%','99%'])await x('performance.import',{week_start:'2026-12-13',rows:[{driver_id:id,scores:{DCR:v}},{driver_id:two,scores:{DCR:'1%'}}]});
+ const mine=await as(U,'aal1','besa_driver_extras','home');assert.deepEqual(mine.performance,[{week_start:'2026-12-13',scores:{DCR:'99%'}}]);assert.equal(mine.faqs.length,5);
+ await no(as(U,'aal2','besa_extras','summary'),/Administrator/);assert.equal((await x('summary')).no_bank,0);
+ const s=(await db.query('select private.besa_export_backup() s')).rows[0].s;assert.equal((await db.query('select private.besa_rehearse_backup($1) r',[s])).rows[0].r.verified,true);
+});
