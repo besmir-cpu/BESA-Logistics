@@ -18,3 +18,17 @@ test('pay items, performance, help and driver invite',{skip:!url},async t=>{
  await no(as(U,'aal2','besa_extras','summary'),/Administrator/);assert.equal((await x('summary')).no_bank,0);
  const s=(await db.query('select private.besa_export_backup() s')).rows[0].s;assert.equal((await db.query('select private.besa_rehearse_backup($1) r',[s])).rows[0].r.verified,true);
 });
+test('a pay sheet is all or nothing, uses the register, and only the email function can make links',{skip:!url},async t=>{
+ const db=new pg.Client({connectionString:url});await db.connect();t.after(()=>db.end());
+ const ADMIN='11111111-1111-4111-8111-111111111111',as=async(aal,sql,args)=>{await db.query('begin');try{await db.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify({sub:ADMIN,aal})]);await db.query('set local role authenticated');const r=await db.query(sql,args);await db.query('commit');return r.rows[0].r;}catch(e){await db.query('rollback');throw e;}};
+ const sheet=(b,aal='aal2')=>as(aal,'select besa_pay_sheet($1) r',[b]),office=(a,b={})=>as('aal2','select besa_office($1,$2) r',[a,b]),W='2026-11-15';
+ const id=(await office('driver.test',{name:'Sheet',email:'sheet@example.test'})).id,one=(ded,n=3)=>({driver_id:id,minimum:0,income:[{description:'Delivery routes',quantity:n,rate:13770}],deductions:ded});
+ const dent=(await office('deduction.add',{driver_id:id,type:'Van damage',amount:9000,weekly_max:5000,occurred_on:'2026-11-10',start_week:'2026-11-08',reference:'R1',comment:'Rear panel dent on the van',evidence_id:''}));await db.query("update besa_deductions set status='Approved' where driver_id=$1",[id]);
+ await assert.rejects(sheet({week_start:W,invoices:[one([])]},'aal1'),/Administrator/);await assert.rejects(sheet({week_start:'2026-11-16',invoices:[one([])]}),/Sunday/);
+ await assert.rejects(sheet({week_start:W,invoices:[one([{type:'Route deduction',amount:1500,comment:'Late'}]),{...one([]),driver_id:'00000000-0000-4000-8000-000000000000'}]}),/Driver not found/);assert.equal((await db.query('select count(*)::int n from besa_deductions where driver_id=$1',[id])).rows[0].n,1,'nothing is left behind');
+ assert.equal((await sheet({week_start:W,invoices:[one([{type:'Van damage',amount:5000,comment:'Dent, first part'},{type:'Route deduction',amount:1500,comment:'Late'}])]})).created,1);
+ const d=(await db.query('select type,amount,comment,private.besa_deduction_taken(id) taken from besa_deductions where driver_id=$1 order by number',[id])).rows;assert.deepEqual(d.map(x=>[x.type,x.amount,Number(x.taken)]),[['Van damage',9000,5000],['Route deduction',1500,1500]]);
+ await assert.rejects(sheet({week_start:W,invoices:[one([])]}),/already has/);await assert.rejects(as('aal2','select besa_notice_batch($1,$2) r',[[],ADMIN]),/permission/);
+ const i=(await office('invoices',{week_start:W}))[0];assert.equal((await db.query('select besa_notice_batch($1,$2) r',[[i.id],ADMIN])).rows[0].r.length,0,'drafts are never announced');
+ assert.deepEqual(await as('aal2','select besa_told($1) r',[W]),{});
+});

@@ -18,9 +18,10 @@ const starting=()=>['Invited','In progress'].includes(home.profile.stage),nextSt
 // Applicants see the onboarding form; drivers who have sent it see the driver portal and can sign out.
 const mode=form=>{tabs.hidden=form;out.hidden=form;document.title=form?FORM:'BESA driver portal';document.getElementById('brand').replaceChildren('BESA ',h('span',{},form?'Logistics Onboarding Form':'Drivers'));};
 // Reads the private link once, then removes it from the address bar.
-let [,invite='',toSign='']=/^#invite=([^&]+)(&sign)?$/.exec(location.hash)||[];if(invite)history.replaceState(null,'',location.pathname);
+let [,invite='',toSign='']=/^#invite=([^&]+)(&sign|&pay)?$/.exec(location.hash)||[];if(invite)history.replaceState(null,'',location.pathname);
 function welcome(){
  mode(true);
+ if(toSign==='&pay'){mode(false);tabs.hidden=true;out.hidden=true;show(h('h1',{},'Your invoice is ready'),card(go('See my invoice',redeem,'p-primary')),h('p',{class:'p-note'},'This link is only for you. Do not share it.'));return;}
  if(toSign){show(h('h1',{},'Sign your documents'),h('p',{},'Your details are approved. Read each document and tap Sign here. You do not need a password.'),card(go('Start',redeem,'p-primary')),h('p',{class:'p-note'},'This link is only for you. Do not share it.'));return;}
  show(h('h1',{},FORM),h('p',{},'Fill this in to drive with us. It takes about 20 minutes. You do not need a password or an account.'),card(h('h2',{},'Have these ready'),h('ul',{},['Your passport','Your driving licence','Your share code, if you do not have a British or Irish passport','Proof of address, less than 3 months old','Your addresses for the last 7 years','Bank details','Proof of your National Insurance number','Contact details for your next of kin'].map(t=>h('li',{},t))),h('p',{class:'p-note'},'Each step is saved, so you can stop and come back on this phone.'),go('Start',redeem,'p-primary')),h('p',{class:'p-note'},'This link is only for you. Do not share it. If you do not start with BESA, we keep your details for 3 years.'));
 }
@@ -28,7 +29,7 @@ async function redeem(){
  const r=await fetch(URL_+'/functions/v1/besa-driver-invite',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({token:invite})}).catch(()=>{throw Error('No connection. Check your signal and try again.');});
  const x=await r.json().catch(()=>({}));if(!r.ok)throw Error(x.error||'Could not open your link. Try again.');
  await db.auth.signOut({scope:'local'});const {error}=await db.auth.verifyOtp({email:x.email,token:x.code,type:'email'});if(error)throw Error('Could not open your link. Press Start again.');
- invite='';home=await portal('home');location.hash=starting()?'setup/'+(nextStep()+1||steps.length+1):'home';await draw();
+ invite='';home=await portal('home');location.hash=toSign==='&pay'?'pay':starting()?'setup/'+(nextStep()+1||steps.length+1):'home';await draw();
 }
 async function pageSetup(n){
  n=Math.min(Math.max(Number(n)||1,1),steps.length+1);const total=steps.length+1,bar=h('div',{class:'steps',role:'progressbar','aria-valuemin':1,'aria-valuemax':total,'aria-valuenow':n,'aria-label':'Registration progress'},Array.from({length:total},(_,i)=>h('i',{class:i<n-1?'done':i===n-1?'now':''})));
@@ -78,7 +79,7 @@ async function pageCourse(id){
  return [h('p',{},h('a',{href:'#training'},'← Safety training')),h('h1',{},c.title),card(h('p',{style:'white-space:pre-line'},c.body)),card(h('h2',{},'Questions'),form)];
 }
 function pagePay(){
- return [h('h1',{},'Pay'),card(home.invoices.length?h('ul',{class:'p-list'},home.invoices.map(i=>h('li',{},h('span',{},h('a',{href:'#payment/'+i.id},week(i.week_start)),h('small',{},i.number)),h('span',{style:'text-align:right'},h('strong',{},pounds(i.payable)),h('br'),pill(i.status==='Published'?'On its way':i.status,i.status==='Paid'?'good':i.status==='Void'?'bad':'warn'))))):h('p',{class:'p-note'},'Your payments will show here each week.')),
+ return [h('h1',{},'My invoices'),card(home.invoices.length?h('ul',{class:'p-list'},home.invoices.map(i=>h('li',{},h('span',{},h('a',{href:'#payment/'+i.id},week(i.week_start)),h('small',{},i.number)),h('span',{style:'text-align:right'},h('strong',{},pounds(i.payable)),h('br'),pill(i.status==='Published'?'On its way':i.status,i.status==='Paid'?'good':i.status==='Void'?'bad':'warn'))))):h('p',{class:'p-note'},'Your invoices will show here each week.')),
   home.deductions.length?card(h('h2',{},'Deductions'),h('ul',{class:'p-list'},home.deductions.map(d=>h('li',{style:'display:block'},h('p',{},h('strong',{},d.type+' · '+pounds(d.amount)),h('small',{},day(d.occurred_on)+' · DE'+d.number+(d.reference?' · '+d.reference:''))),h('p',{},d.comment),h('p',{},d.taken>=d.amount?'Fully paid.':d.status==='Closed'?'Closed. '+pounds(d.taken)+' was taken.':pounds(d.taken)+' taken so far, '+pounds(d.amount-d.taken)+' left.'),d.queries.map(q=>h('p',{class:'p-note'},'You asked: '+q.message,q.reply?h('br'):'',q.reply?'BESA replied: '+q.reply:'')),h('div',{class:'p-actions'},d.evidence_id&&go('See photo',()=>openMine(d.evidence_id)),h('button',{type:'button',onclick:()=>query('deduction.query',d.id)},'Ask about this')))))):''];
 }
 const openMine=async id=>openFile(db,BUCKET,(await portal('file.open',{id})).path);
@@ -110,7 +111,7 @@ function pageAgreement(id){
 }
 const pages={home:pageHome,pay:pagePay,documents:pageDocuments,me:pageMe,you:single('you'),background:single('background'),work:single('work'),declarations:single('declarations'),kin:single('kin'),'right-to-work':single('right-to-work'),licence:single('licence'),bank:single('bank'),tax:single('tax'),incident:pageIncident,training:pageTraining,news:pageNews,help:pageHelp,scores:pageScores};
 async function draw(){
- const mine=++turn,{data}=await db.auth.getSession();if(invite){welcome();return;}if(!data.session){signIn();return;}
+ const mine=++turn,{data}=await db.auth.getSession();if(invite&&toSign==='&pay'&&data.session){invite='';location.hash='pay';return;}if(invite){welcome();return;}if(!data.session){signIn();return;}
  try{
   home=await portal('home');if(home.profile.stage!=='Offboarded')[work,more]=await Promise.all([jobs('home'),call(db,'besa_driver_extras','home')]);if(mine!==turn)return;mode(!['Active','Offboarded'].includes(home.profile.stage));const [page,id]=(location.hash.slice(1)||'home').split('/');
   for(const a of tabs.children){if(a.hash.slice(1)===({payment:'pay',agreement:'documents'}[page]||page))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
@@ -118,4 +119,4 @@ async function draw(){
  }catch(e){if(mine!==turn)return;out.hidden=false;show(h('h1',{},'Something went wrong'),h('p',{},e.message),go('Try again',draw));}
 }
 out.addEventListener('click',async()=>{if(!confirm('Sign out? To come back you will need a new link or a code from BESA.'))return;await db.auth.signOut();home=null;location.hash='';signIn();});
-window.addEventListener('hashchange',()=>{const m=/^#invite=([^&]+)(&sign)?$/.exec(location.hash);if(m){invite=m[1];toSign=m[2]||'';history.replaceState(null,'',location.pathname);}scrollTo(0,0);draw();});draw();
+window.addEventListener('hashchange',()=>{const m=/^#invite=([^&]+)(&sign|&pay)?$/.exec(location.hash);if(m){invite=m[1];toSign=m[2]||'';history.replaceState(null,'',location.pathname);}scrollTo(0,0);draw();});draw();

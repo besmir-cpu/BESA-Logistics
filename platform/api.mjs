@@ -14,6 +14,16 @@ export async function inviteLink(driverId){
 export async function application(driverId,opening=false){
  const {data,error}=await (await client()).rpc('besa_office_application',{p_driver:driverId,p_open:opening});if(error)throw Error(error.code==='P0001'?error.message:'The application answers could not be opened.');return data;
 }
+export async function paySheet(args){
+ const {data,error}=await (await client()).rpc('besa_pay_sheet',{p_args:args});if(error)throw Error(error.code==='P0001'?error.message:'The invoices could not be created. Nothing was saved.');return data;
+}
+export async function toldWeek(week){const {data,error}=await (await client()).rpc('besa_told',{p_week:week});return error?{}:data;}
+// Emails each driver once. Returns ready:false until an email sender is set up.
+export async function notifyDrivers(ids){
+ const c=await client(),sum={ready:true,sent:0,failed:0};
+ for(let i=0;i<ids.length;i+=25){const {data,error}=await c.functions.invoke('besa-notify',{body:{ids:ids.slice(i,i+25)}});if(error){let m='The emails could not be sent.';try{m=(await error.context.json()).error||m;}catch{}throw Error(m);}if(!data.ready)return data;sum.sent+=data.sent;sum.failed+=data.failed;}
+ return sum;
+}
 export const extras=async(action,args)=>call(await client(),'besa_extras',action,args);
 export const operations=async(action,args)=>call(await client(),'besa_operations',action,args);
 export async function driverAccount(driverId,action='enable'){

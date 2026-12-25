@@ -159,8 +159,8 @@ async function createDocuments(){
  const week=state.week,{documents,unmatched,loose}=toDocuments(state.result,await office('drivers'));
  if(unmatched.length)throw Error('No driver record uses these pay names: '+unmatched.join(', ')+'. Set the pay name on each driver record. Nothing was created.');
  if(loose.length)throw Error('Add these deductions to the register first, so the driver can see the evidence: '+loose.join(', ')+'. Nothing was created.');
- if(!window.confirm('Create '+documents.length+' draft payment documents for the week starting '+ukDate(week)+'? Drivers see nothing until you publish.'))return;
- const r=await office('invoices.create',{week_start:week,invoices:documents});say(r.created+' drafts created. Open Driver records, then Payments, to approve and publish.');
+ if(!window.confirm('Create '+documents.length+' draft invoices for the week starting '+ukDate(week)+'? Drivers see nothing until you publish.'))return;
+ const r=await office('invoices.create',{week_start:week,invoices:documents});say(r.created+' drafts created. Open Driver records, then Invoices, to approve and publish.');
 }
 const run=(id,task)=>$(id).addEventListener('click',async()=>{$(id).disabled=true;try{await task();}catch(e){say(e.message,true);}finally{$(id).disabled=false;}});
 run('pay-register',loadRegister);run('pay-documents',createDocuments);
