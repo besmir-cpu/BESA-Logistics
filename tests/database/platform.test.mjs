@@ -49,6 +49,7 @@ test('driver platform on a real database',{skip:!url},async t=>{
   await no(portal(A.user,'agreement.sign',{id:service,name:'Someone Else',sha256:sha,agreed:true}),/full name/);
   await no(portal(A.user,'agreement.sign',{id:service,name:'Synthetic Driver',sha256:'b'.repeat(64),agreed:true}),/read the document/);
   await portal(A.user,'agreement.sign',{id:service,name:'synthetic  driver',sha256:sha,agreed:true});await no(portal(A.user,'agreement.sign',{id:service,name:'Synthetic Driver',sha256:sha,agreed:true}),/already signed/);
+  await no(portal(A.user,'submit'),/Background and declarations/);for(const kind of ['proof-of-address','proof-of-ni'])await add(kind);await db.query("insert into besa_driver_applications(driver_id,background,work,declared_at) values($1,'{}','{}',now())",[A.driver]);
   await portal(A.user,'submit');assert.equal((await portal(A.user,'home')).profile.stage,'Awaiting approval');
  });
  await t.test('approval needs evidence, a method and a phone check',async()=>{
