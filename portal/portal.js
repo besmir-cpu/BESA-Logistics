@@ -6,6 +6,7 @@ const URL_='https://xyicnwfwsmbfcputqrbn.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsI
 const db=window.besaPortalClient=window.supabase.createClient(URL_,KEY,{auth:{storageKey:'besa-driver'}});
 const view=document.getElementById('view'),tabs=document.getElementById('tabs'),out=document.getElementById('out');
 const portal=(action,args)=>call(db,'besa_portal',action,args),jobs=(action,args)=>call(db,'besa_driver_operations',action,args),BUCKET='besa-driver-private-evidence';
+const FORM='BESA Logistics Onboarding Form';
 let home,work={announcements:[],courses:[],devices:[],incidents:[],van_check_url:''},more={faqs:[],performance:[]},turn=0;
 const STATE={done:['Done','good'],todo:['To do','grey'],review:['Being checked','warn'],rejected:['Fix needed','bad'],expired:['Expired','bad']};
 const show=(...n)=>{view.replaceChildren(...n.flat().filter(Boolean));};
@@ -13,11 +14,13 @@ const card=(...c)=>h('section',{class:'p-card'},c);
 const go=(label,fn,cls='')=>h('button',{type:'button',class:cls,onclick:async e=>{const b=e.currentTarget;b.disabled=true;try{await fn();}catch(x){let p=b.parentElement.querySelector('.p-alert');if(!p){p=h('p',{class:'p-alert',role:'alert'});b.after(p);}p.textContent=x.message;}finally{b.disabled=false;}}},label);
 const {steps}=setupSteps({db,portal,bucket:BUCKET,home:()=>home,card,form:(action,args)=>call(db,'besa_driver_form',action,args)});
 const starting=()=>['Invited','In progress'].includes(home.profile.stage),nextStep=()=>steps.findIndex(s=>!s.done());
+// Applicants see the onboarding form; drivers who have sent it see the driver portal and can sign out.
+const mode=form=>{tabs.hidden=form;out.hidden=form;document.title=form?FORM:'BESA driver portal';document.getElementById('brand').replaceChildren('BESA ',h('span',{},form?'Logistics Onboarding Form':'Drivers'));};
 // Reads the private link once, then removes it from the address bar.
 let invite=(/^#invite=(.+)$/.exec(location.hash)||[])[1]||'';if(invite)history.replaceState(null,'',location.pathname);
 function welcome(){
- tabs.hidden=true;out.hidden=true;
- show(h('h1',{},'Welcome to BESA'),h('p',{},'Register here to drive with us. It takes about 15 minutes.'),card(h('h2',{},'Have these ready'),h('ul',{},['Your passport','Your driving licence','Your share code, if you do not have a British or Irish passport','Bank details and National Insurance number','Contact details for your next of kin'].map(t=>h('li',{},t))),h('p',{class:'p-note'},'Each step is saved, so you can stop and come back on this phone.'),go('Start',redeem,'p-primary')),h('p',{class:'p-note'},'This link is only for you. Do not share it.'));
+ mode(true);
+ show(h('h1',{},FORM),h('p',{},'Fill this in to drive with us. It takes about 15 minutes. You do not need a password or an account.'),card(h('h2',{},'Have these ready'),h('ul',{},['Your passport','Your driving licence','Your share code, if you do not have a British or Irish passport','Bank details and National Insurance number','Contact details for your next of kin'].map(t=>h('li',{},t))),h('p',{class:'p-note'},'Each step is saved, so you can stop and come back on this phone.'),go('Start',redeem,'p-primary')),h('p',{class:'p-note'},'This link is only for you. Do not share it.'));
 }
 async function redeem(){
  const r=await fetch(URL_+'/functions/v1/besa-driver-invite',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({token:invite})}).catch(()=>{throw Error('No connection. Check your signal and try again.');});
@@ -35,8 +38,8 @@ async function pageSetup(n){
 const single=key=>async()=>{const s=steps.find(x=>x.key===key);return [h('p',{},h('a',{href:'#me'},'← My details')),h('h1',{},s.title),...(await s.page({label:'Save',next:async()=>{location.hash='me';}}))];};
 function pageMe(){return [h('h1',{},'My details'),card(h('ul',{class:'p-list'},steps.filter(s=>s.key!=='agreements').map(s=>h('li',{},h('a',{href:'#'+s.key},s.title),pill(s.done()?'Done':'To do',s.done()?'good':'warn')))))];}
 function signIn(){
- tabs.hidden=true;out.hidden=true;let email='';
- const first=()=>show(h('h1',{},'Sign in'),h('p',{class:'p-note'},'Use the email address you gave BESA. We’ll email you a code. There’s no password.'),card(formBox([{name:'email',label:'Email address',type:'email',required:true,autocomplete:'email'}],'Email me a code',async v=>{email=v.email.toLowerCase();const {error}=await db.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});if(error&&error.status===429)throw Error('Too many tries. Wait a few minutes.');second();return '';}),h('button',{type:'button',class:'p-link',onclick:()=>{const box=view.querySelector('input[name=email]');if(!box.reportValidity())return;email=box.value.trim().toLowerCase();second(true);}},'I already have a code')));
+ mode(false);tabs.hidden=true;out.hidden=true;let email='';
+ const first=()=>show(h('h1',{},'Sign in'),h('p',{class:'p-note'},'For drivers already working with BESA. We’ll email you a code. There’s no password.'),h('p',{class:'p-note'},'New applicant? You do not need to sign in. Open the link BESA sent you.'),card(formBox([{name:'email',label:'Email address',type:'email',required:true,autocomplete:'email'}],'Email me a code',async v=>{email=v.email.toLowerCase();const {error}=await db.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});if(error&&error.status===429)throw Error('Too many tries. Wait a few minutes.');second();return '';}),h('button',{type:'button',class:'p-link',onclick:()=>{const box=view.querySelector('input[name=email]');if(!box.reportValidity())return;email=box.value.trim().toLowerCase();second(true);}},'I already have a code')));
  const second=(have)=>show(h('h1',{},have?'Enter your code':'Check your email'),h('p',{class:'p-note'},have?'For '+email+'.':'If '+email+' is registered with BESA, a code is on its way. Check your junk folder too.'),card(formBox([{name:'code',label:have?'Code':'Code from the email',required:true,inputMode:'numeric',autocomplete:'one-time-code',max:10}],'Sign in',async v=>{const {error}=await db.auth.verifyOtp({email,token:v.code.replace(/\s/g,''),type:'email'});if(error)throw Error('That code did not work. Check it, or ask for a new one.');await draw();return '';}),h('button',{type:'button',class:'p-link',onclick:first},'Use a different email')));
  first();
 }
@@ -94,7 +97,7 @@ const pages={home:pageHome,pay:pagePay,documents:pageDocuments,me:pageMe,you:sin
 async function draw(){
  const mine=++turn,{data}=await db.auth.getSession();if(invite){welcome();return;}if(!data.session){signIn();return;}
  try{
-  home=await portal('home');if(home.profile.stage!=='Offboarded')[work,more]=await Promise.all([jobs('home'),call(db,'besa_driver_extras','home')]);if(mine!==turn)return;tabs.hidden=starting();out.hidden=false;const [page,id]=(location.hash.slice(1)||'home').split('/');
+  home=await portal('home');if(home.profile.stage!=='Offboarded')[work,more]=await Promise.all([jobs('home'),call(db,'besa_driver_extras','home')]);if(mine!==turn)return;mode(starting());const [page,id]=(location.hash.slice(1)||'home').split('/');
   for(const a of tabs.children){if(a.hash.slice(1)===({payment:'pay',agreement:'documents'}[page]||page))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
   const nodes=page==='setup'?await pageSetup(id):page==='payment'&&id?await pagePayment(id):page==='course'&&id?await pageCourse(id):page==='agreement'&&id?pageAgreement(id):await (pages[page]||pageHome)();if(mine===turn)show(nodes);
  }catch(e){if(mine!==turn)return;out.hidden=false;show(h('h1',{},'Something went wrong'),h('p',{},e.message),go('Try again',draw));}
