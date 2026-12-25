@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 const checks=[
  ['https://besalogistics.co.uk/office/',text=>{assert.match(text,/compliance-requirement/);assert.match(text,/<div id="live-login-panel">/);assert.doesNotMatch(text,/trial-enter|besa-trial|trial-preview/);}],
  ['https://besalogistics.co.uk/office/app.js',text=>{assert.match(text,/data-dashboard-view/);assert.doesNotMatch(text,/state\.trial|enterTrial|loadTrialData/);}],
- ['https://besalogistics.co.uk/office/rota.html',text=>{assert.match(text,/load-driver-register/);assert.match(text,/load-van-register/);assert.doesNotMatch(text,/sample vehicle|Reset preview/);}],
+ ['https://besalogistics.co.uk/office/rota.html',text=>assert.match(text,/records(\.html)?#rota/)],
+ ['https://besalogistics.co.uk/office/platform/rota.js',text=>assert.match(text,/Publish to drivers/)],
  ['https://besalogistics.co.uk/office/operations/draft-state.mjs',text=>assert.match(text,/assertCurrent/)],
  ['https://besalogistics.co.uk/office/operations/draft-controls.mjs?v=2',text=>assert.match(text,/acceptDraftVersion/)],
  ['https://besalogistics.co.uk/onboarding/',text=>assert.match(text,/candidate-form/)]
