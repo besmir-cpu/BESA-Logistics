@@ -42,6 +42,10 @@ Unspent convictions are kept in their own column of `besa_driver_applications`. 
 
 The older `/onboarding/` form no longer issues links. What it stored is kept.
 
+## Signing
+
+Drivers read each published agreement on the page and tap Sign here once. Their name, a signature made from it, the time and the exact file (SHA-256) are kept, and the next document opens. A signed copy is the published file with a signature page added, made when it is opened. Agreements can be added as PDFs or one ZIP, then published together. The agreement files themselves are kept out of this repository.
+
 ## Go-live order
 
 1. Make the GitHub repository private before real drivers are added. Until then encrypted backups can be downloaded by other GitHub users.

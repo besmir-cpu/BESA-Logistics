@@ -49,6 +49,10 @@ const portal=resolve(output,'portal');mkdirSync(portal,{recursive:true});
 for(const name of ['index.html','portal.js','setup.js','portal.css'])cpSync('portal/'+name,resolve(portal,name));
 for(const name of ['ui.mjs','document.mjs','document.css'])cpSync('platform/'+name,resolve(portal,name));
 cpSync('node_modules/@supabase/supabase-js/dist/umd/supabase.js',resolve(portal,'supabase.js'));
+// Document viewer and signature page, shared by the office and the driver portal.
+const signing=resolve(output,'signing');mkdirSync(signing,{recursive:true});
+for(const [from,to] of [['signing/signing.mjs','signing.mjs'],['node_modules/pdfjs-dist/legacy/build/pdf.min.mjs','pdf.min.mjs'],['node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs','pdf.worker.min.mjs'],['node_modules/pdf-lib/dist/pdf-lib.esm.min.js','pdf-lib.mjs'],['node_modules/@fontsource/great-vibes/files/great-vibes-latin-400-normal.woff2','great-vibes-latin-400-normal.woff2'],['node_modules/@fontsource/great-vibes/files/great-vibes-latin-ext-400-normal.woff2','great-vibes-latin-ext-400-normal.woff2']])cpSync(from,resolve(signing,to));
+writeFileSync(resolve(signing,'LICENSES.txt'),['pdfjs-dist/LICENSE','pdf-lib/LICENSE.md','@fontsource/great-vibes/LICENSE'].map(f=>f+'\n\n'+readFileSync('node_modules/'+f,'utf8')).join('\n\n---\n\n'));
 for (const heroImage of ['besa-prime-van-front.jpg', 'besa-prime-van-front-768.jpg']) {
   if (!existsSync(`${output}/images/${heroImage}`)) throw Error(`Missing homepage hero image: ${heroImage}`);
 }
