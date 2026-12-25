@@ -2,7 +2,7 @@ import {loadDraft,saveDraft,draftHistory,readDraftVersion,acceptDraftVersion} fr
 import {draftId,revision,changed,clean,isDirty,hasUnsaved,assertCurrent} from './draft-state.mjs';
 
 const checked=new Set(),statuses=new Map();let busy=false;
-const labels={'rota':'Rota','van-allocation':'Van allocation','payment-tracker':'Payment tracker','work-summary':'Work hours'};
+const labels={'rota':'Rota','van-allocation':'Van allocation','payment-tracker':'Payment tracker','work-summary':'Work hours','payroll':'Weekly pay'};
 function element(tag,text,klass){const n=document.createElement(tag);n.textContent=text||'';if(klass)n.className=klass;return n;}
 function api(){
   const bridge=window.besaDraftAPI;

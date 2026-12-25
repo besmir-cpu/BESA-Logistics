@@ -6,7 +6,6 @@ on:
       - 'app.js'
       - 'styles.css'
       - 'besa-theme.css'
-      - 'onboard.html'
       - 'design/**'
       - '.github/workflows/operations-frontend.yml'
       - 'rota.html'
@@ -26,6 +25,8 @@ on:
       - 'supabase/migrations/002_driver_journey_optional.sql'
       - 'supabase/migrations/003_secure_workspace_drafts_optional.sql'
       - 'payments/**'
+      - 'payroll/**'
+      - 'payroll.html'
   push:
     branches: [main]
     paths:
@@ -33,7 +34,6 @@ on:
       - 'app.js'
       - 'styles.css'
       - 'besa-theme.css'
-      - 'onboard.html'
       - 'design/**'
       - '.github/workflows/operations-frontend.yml'
       - 'rota.html'
@@ -53,6 +53,8 @@ on:
       - 'supabase/migrations/002_driver_journey_optional.sql'
       - 'supabase/migrations/003_secure_workspace_drafts_optional.sql'
       - 'payments/**'
+      - 'payroll/**'
+      - 'payroll.html'
 permissions:
   contents: read
 jobs:
@@ -75,6 +77,8 @@ jobs:
         run: node --input-type=module --check < payments/summary.js
       - name: Check payment tracker syntax
         run: node --input-type=module --check < payments/tracker.js
+      - name: Test weekly pay calculation
+        run: node --test payroll/engine.test.mjs
       - name: Test Google payment tracker import
         run: node --test payments/tracker.test.mjs
       - name: Test Horizon design consistency and accessibility

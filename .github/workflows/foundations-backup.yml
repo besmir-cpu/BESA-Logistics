@@ -19,6 +19,12 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      # Artifacts on a public repository can be downloaded by other GitHub users.
+      # Stop before any record is read unless GitHub confirms this one is private.
+      - name: Refuse to store backups on a public repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/require-private-repository.mjs
       - run: npm ci --ignore-scripts
       - name: Find the previous successful encrypted backup
         id: previous

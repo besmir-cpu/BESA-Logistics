@@ -41,7 +41,7 @@ async function authenticated(){
   return client;
 }
 function keyFor(workspace,key){
-  if(!['rota','van-allocation','payment-tracker','work-summary'].includes(workspace)||
+  if(!['rota','van-allocation','payment-tracker','work-summary','payroll'].includes(workspace)||
       !/^[a-zA-Z0-9_-]{1,80}$/.test(key))throw new Error('Invalid saved draft key.');
   return workspace+':'+key;
 }

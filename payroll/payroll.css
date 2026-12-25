@@ -1,0 +1,17 @@
+.pay-map{margin-top:18px}.pay-map[hidden]{display:none}
+.payment-fields input[type=file]{width:100%}
+.pay-verdict{padding:14px 18px;border-radius:12px;font-weight:700;margin:0 0 16px;background:#fff4d9;color:#6b4c07;border:1px solid #ecd391}
+.pay-verdict.stop{background:#fdeceb;color:#93231d;border-color:#f0b9b5}
+#pay-issues{margin:0;padding:0 20px 18px 38px;font-size:13px;line-height:1.7}#pay-issues .stop{color:#93231d;font-weight:700}
+.payment-breakdown{margin-top:16px}
+.pay-table th:not(:first-child),.pay-table td:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+.pay-table button{all:unset;cursor:pointer;color:#3a49b7;font-weight:750;text-decoration:underline;text-underline-offset:3px}
+.pay-table button:focus-visible{outline:3px solid #515cde;outline-offset:3px}
+#pay-statement{border:0;border-radius:14px;padding:28px;width:min(620px,92vw);max-height:90vh;overflow:auto;color:#1d2547}
+#pay-statement::backdrop{background:#1118}
+#pay-statement table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+#pay-statement td{padding:9px 0;border-bottom:1px solid #e3e6ef;vertical-align:top}#pay-statement td:last-child{text-align:right;white-space:nowrap;padding-left:16px;font-variant-numeric:tabular-nums}
+#pay-statement small{display:block;color:#5a6382;margin-top:3px}#pay-statement tr.total td{font-weight:800;border-bottom:0;font-size:16px}
+.pay-statement-actions{margin-top:18px}
+@media print{body.pay-printing>*:not(main),body.pay-printing main>*:not(dialog),body.pay-printing .pay-statement-actions{display:none!important}
+ body.pay-printing{padding:0!important}body.pay-printing #pay-statement{position:static;width:100%;max-height:none;padding:0;margin:0}}

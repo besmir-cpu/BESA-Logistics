@@ -1,0 +1,27 @@
+-- Synthetic records only. Every check raises an error if it fails.
+insert into public.besa_candidate_invites(id,driver_id,token_hash,created_by,expires_at) values('44444444-4444-4444-8444-444444444444','33333333-3333-4333-8333-333333333333',repeat('a',64),'11111111-1111-4111-8111-111111111111',now()+interval '1 day');
+insert into public.besa_candidate_documents(id,invite_id,driver_id,doc_type,original_name,storage_path,mime_type,byte_size) values('55555555-5555-4555-8555-555555555555','44444444-4444-4444-8444-444444444444','33333333-3333-4333-8333-333333333333','passport','x','x','image/png',1);
+create function public.t_denied(q text) returns void language plpgsql as $$declare ok boolean:=false;begin begin execute q;exception when insufficient_privilege then ok:=true;end;if not ok then raise exception 'Should have been denied: %',q;end if;end$$;
+create function public.t_true(ok boolean,what text) returns void language plpgsql as $$begin if ok is not true then raise exception 'Failed: %',what;end if;end$$;
+create function public.t_as(who text,level text) returns void language sql as $$select set_config('request.jwt.claims',jsonb_build_object('sub',who,'aal',level)::text,false)$$;
+set role service_role;
+insert into public.besa_document_access_log(document_id,driver_id,viewed_by) values('55555555-5555-4555-8555-555555555555','33333333-3333-4333-8333-333333333333','11111111-1111-4111-8111-111111111111');
+select t_denied('delete from public.besa_document_access_log');
+select t_denied('update public.besa_document_access_log set viewed_at=now()');
+reset role;select t_as('11111111-1111-4111-8111-111111111111','aal2');set role authenticated;
+select t_true((select count(*)=1 from public.besa_document_access_log),'verified admin reads the document log');
+select t_true((select saved from public.besa_save_workspace_draft('payroll','2026-12-13','{"a":1}',0)),'first payroll save');
+select t_true((select conflict from public.besa_save_workspace_draft('payroll','2026-12-13','{"a":9}',0)),'stale payroll save is refused');
+select t_true((select saved from public.besa_save_workspace_draft('payroll','2026-12-13','{"a":2}',1)),'second payroll save');
+select t_true((select saved from public.besa_save_workspace_draft('rota','master','{}',0)),'existing workspaces still save');
+select t_true((select count(*)=3 from public.besa_workspace_draft_history),'every version is kept');
+select t_denied('insert into public.besa_document_access_log(document_id,driver_id,viewed_by) select null,null,null');
+reset role;select t_as('11111111-1111-4111-8111-111111111111','aal1');set role authenticated;
+select t_true((select count(*)=0 from public.besa_workspace_drafts) and (select count(*)=0 from public.besa_document_access_log),'admin without second step sees nothing');
+select t_denied($$select * from public.besa_save_workspace_draft('payroll','x','{}',0)$$);
+reset role;select t_as('22222222-2222-4222-8222-222222222222','aal2');set role authenticated;
+select t_true((select count(*)=0 from public.besa_workspace_drafts) and (select count(*)=0 from public.besa_document_access_log),'non-admin sees nothing');
+select t_denied($$select * from public.besa_save_workspace_draft('payroll','x','{}',0)$$);
+reset role;set role anon;
+select t_denied('select * from public.besa_document_access_log');select t_denied('select * from public.besa_workspace_drafts');
+reset role;select 'DATABASE CHECKS PASSED';

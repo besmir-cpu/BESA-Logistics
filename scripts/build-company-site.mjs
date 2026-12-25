@@ -24,7 +24,7 @@ for(const [name,title,message] of [['thanks','Thank you','Your enquiry has been 
 }
 const office=resolve(output,'office'),onboarding=resolve(output,'onboarding');
 mkdirSync(office,{recursive:true});mkdirSync(onboarding,{recursive:true});
-for(const name of ['index.html','app.js','config.js','styles.css','besa-theme.css','rota.html','payments.html','payment-tracker.html','recruitment.html'])cpSync(name,resolve(office,name));
+for(const name of ['index.html','app.js','config.js','styles.css','besa-theme.css','rota.html','payments.html','payment-tracker.html','payroll.html','recruitment.html'])cpSync(name,resolve(office,name));
 function copyAssets(folder){
   for(const item of readdirSync(folder)){
     const path=resolve(folder,item);
@@ -33,7 +33,7 @@ function copyAssets(folder){
     const destination=resolve(office,folder,item);mkdirSync(resolve(destination,'..'),{recursive:true});cpSync(path,destination);
   }
 }
-for(const folder of ['operations','driver-journey','rota','payments'])copyAssets(folder);
+for(const folder of ['operations','driver-journey','rota','payments','payroll'])copyAssets(folder);
 mkdirSync(resolve(office,'driver'),{recursive:true});cpSync('driver/portal.css',resolve(office,'driver/portal.css'));
 mkdirSync(resolve(office,'recruitment'),{recursive:true});cpSync('recruitment/rules.mjs',resolve(office,'recruitment/rules.mjs'));
 mkdirSync(resolve(office,'vendor'),{recursive:true});
