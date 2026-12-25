@@ -1,6 +1,6 @@
 // Overview, manual payments, performance, pay items, driver help and inviting drivers.
 import {h,pounds,day,week,ukToday,sunday,addDays,toPence,pill,ask,formBox} from './ui.mjs';
-import {office,operations,extras,driverAccount} from './api.mjs';
+import {office,operations,extras,inviteLink} from './api.mjs';
 import {parseTable} from '../payroll/import.mjs';
 import {nameKey} from '../payroll/engine.mjs';
 // First column that looks like a name is matched to the pay name on each driver record.
@@ -12,6 +12,14 @@ export function matchScores(rows,drivers){
  for(const r of rows.slice(at+1)){const name=String(r[col]??'').trim();if(!name)continue;const id=names.get(nameKey(name));if(!id){unmatched.push(name);continue;}
   const scores={};heads.forEach((k,i)=>{const v=String(r[i]??'').trim();if(k&&i!==col&&v&&Object.keys(scores).length<40)scores[k.slice(0,60)]=v.slice(0,60);});saved.set(id,scores);}
  return {rows:[...saved].map(([driver_id,scores])=>({driver_id,scores})),unmatched};
+}
+// UK numbers typed as 07... become 447... for WhatsApp. Anything unclear opens WhatsApp without a number.
+export function whatsappNumber(v){const t=String(v||'').replace(/\D/g,'').replace(/^00/,'');return /^07\d{9}$/.test(t)?'44'+t.slice(1):/^447\d{9}$/.test(t)?t:/^4407\d{9}$/.test(t)?'44'+t.slice(3):'';}
+export async function sendInvite(id){
+ const x=await inviteLink(id),text='Hi '+x.first_name+', welcome to BESA Logistics. Please register here and add your passport and driving licence: '+x.link+'\n\nThis link is only for you. It lasts 7 days and works once.';
+ const box=h('dialog',{class:'p-dialog','aria-label':'Send invite'}),input=h('input',{type:'text',readOnly:true,value:x.link,'aria-label':'Invite link'}),status=h('p',{class:'p-status',role:'status'});
+ box.append(h('h2',{},'Invite link for '+x.first_name),h('p',{class:'p-note'},'Send this only to '+x.first_name+'. It lasts until '+day(x.expires_at)+' and works once. Any earlier link has stopped working.'),h('div',{class:'p-field'},input),status,h('div',{class:'p-actions'},h('a',{class:'p-button',href:'https://wa.me/'+whatsappNumber(x.phone)+'?text='+encodeURIComponent(text),target:'_blank',rel:'noopener noreferrer'},'Send on WhatsApp'),h('button',{type:'button',onclick:async()=>{try{await navigator.clipboard.writeText(x.link);status.textContent='Copied.';}catch{input.focus();input.select();status.textContent='Press and hold the link to copy it.';}}},'Copy link'),h('button',{type:'button',onclick:()=>box.close()},'Done')));
+ box.addEventListener('close',()=>box.remove());document.body.append(box);box.showModal();
 }
 export function screens({draw,tell,act,plain,table,head,card,show}){
  let scoreWeek=addDays(sunday(ukToday()),-7);
@@ -33,7 +41,7 @@ export function screens({draw,tell,act,plain,table,head,card,show}){
     seePay?box('Pay, '+week(w).split(' · ')[0].toLowerCase(),[['Total to pay',pounds(live.reduce((n,i)=>n+i.payable,0)),()=>{location.hash='payments';}],...['Draft','Approved','Published','Part paid','Paid'].map(s=>[s,live.filter(i=>i.status===s).length]),['Under minimum wage after the fee',live.filter(i=>i.admin_fee&&i.income-i.deducted-i.admin_fee<i.minimum).length,null,'warn']]):'',
     box('To do',[['Questions to answer',dash.queries,()=>{location.hash='questions';},'warn'],['Deductions to approve',dash.deductions_waiting,()=>{location.hash='deductions';},'warn'],['Open incidents',inc.filter(i=>i.status!=='Closed').length,()=>{location.hash='incidents';},'warn'],...live2.map(c=>['Not passed: '+c.title,active.filter(d=>!c.passed.some(p=>p.driver_id===d.id&&(!p.expires_on||p.expires_on>=ukToday()))).length,()=>{location.hash='training';}])]))];
  }
- const invite=()=>ask('Add new driver',[{name:'first_name',label:'First name',required:true},{name:'last_name',label:'Last name',required:true},{name:'email',label:'Email',type:'email',required:true},{name:'phone',label:'Mobile number',type:'tel'},{name:'role',label:'Role',type:'select',options:['Driver','Lead driver','Helper','Dispatcher','Office']},{name:'depot',label:'Depot',value:'DME4'},{name:'training_location',label:'Onsite training location'},{name:'training_address',label:'Training address'},{name:'training_at',label:'Training date and time',type:'datetime-local'}],'Add driver',async v=>{const d=await extras('driver.add',v);let note=' They can sign in at besalogistics.co.uk/portal/';try{await driverAccount(d.id);}catch(e){note=' Their sign-in is not on yet: '+e.message;}await draw();tell(v.first_name+' '+v.last_name+' added.'+note,true);},'This is for real drivers. Use Add test driver to try things out.');
+ const invite=()=>ask('Add new driver',[{name:'first_name',label:'First name',required:true},{name:'last_name',label:'Last name',required:true},{name:'email',label:'Email',type:'email',required:true},{name:'phone',label:'Mobile number',type:'tel'},{name:'role',label:'Role',type:'select',options:['Driver','Lead driver','Helper','Dispatcher','Office']},{name:'depot',label:'Depot',value:'DME4'},{name:'training_location',label:'Onsite training location'},{name:'training_address',label:'Training address'},{name:'training_at',label:'Training date and time',type:'datetime-local'}],'Add driver',async v=>{const d=await extras('driver.add',v);await draw();tell(v.first_name+' '+v.last_name+' added.',true);await sendInvite(d.id);},'This is for real drivers. Use Add test driver to try things out.');
  // A payment typed by hand. The database still works out every total.
  async function newPayment(weekStart){
   const [cards,drivers,ded,rates]=await Promise.all([extras('cards',{on:weekStart}),office('drivers'),office('deductions',{open:true}),office('rates')]);

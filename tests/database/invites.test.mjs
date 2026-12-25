@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import pg from 'pg';
+const url=process.env.BESA_TEST_DB,ADMIN='11111111-1111-4111-8111-111111111111',U='c1111111-1111-4111-8111-111111111111';
+test('invite links and the registration form',{skip:!url},async t=>{
+ const db=new pg.Client({connectionString:url});await db.connect();t.after(()=>db.end());
+ const as=async(sub,aal,sql,args)=>{await db.query('begin');try{await db.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify({sub,aal})]);await db.query('set local role authenticated');const r=await db.query(sql,args);await db.query('commit');return r.rows[0].r;}catch(e){await db.query('rollback');throw e;}};
+ const office=(a,b={})=>as(ADMIN,'aal2','select besa_extras($1,$2) r',[a,b]),invite=(d,who=ADMIN,l='aal2')=>as(who,l,'select besa_driver_invite($1) r',[d]),form=(a,b={})=>as(U,'aal1','select besa_driver_form($1,$2) r',[a,b]),portal=(a,b={})=>as(U,'aal1','select besa_portal($1,$2) r',[a,b]),redeem=async x=>(await db.query('select besa_redeem_invite($1) r',[x])).rows[0].r,no=(p,e)=>assert.rejects(p,e);
+ const id=(await office('driver.add',{email:'p@example.test',first_name:'Pat',last_name:'Test',phone:'07000000009'})).id;await db.query('insert into auth.users values($1,$2)',[U,'p@example.test']);
+ await no(invite(id,U,'aal1'),/Administrator/);await no(invite(id,ADMIN,'aal1'),/Administrator/);await no(as(ADMIN,'aal2','select besa_redeem_invite($1) r',['x']),/permission/);
+ const a=await invite(id),b=await invite(id);assert.match(b.token,/^[0-9a-f]{64}$/);assert.equal(await redeem(a.token),null,'a newer link stops the older one');
+ assert.equal((await db.query('select count(*)::int n from besa_driver_invites where token_hash=$1',[b.token])).rows[0].n,0,'the link itself is not stored');
+ assert.equal((await redeem(b.token)).email,'p@example.test');assert.ok(await redeem(b.token),'a quick retry works');await db.query("update besa_driver_invites set used_at=now()-interval '11 minutes' where revoked_at is null");assert.equal(await redeem(b.token),null);
+ const c=await invite(id);await db.query('update besa_driver_invites set expires_at=now() where revoked_at is null');assert.equal(await redeem(c.token),null,'expired');
+ await no(form('kin',{}),/not linked/);await db.query('select besa_link_driver_account($1,$2)',[id,U]);
+ const p={first_name:'Patricia',last_name:'Test',date_of_birth:'1990-01-01',nationality:'Polish',phone:'07000000009',line1:'1 New Road',city:'Maidstone',postcode:'me14 1aa',moved_in:'2025-06-01',previous:[{line1:'9 First St',city:'Lublin',country:'Poland',from_date:'2015-01-01'},{line1:'2 Mid St',city:'Chatham',postcode:'ME4 4AA',from_date:'2021-01-01'}]};
+ await no(form('personal',{...p,date_of_birth:'2015-01-01'}),/18 or over/);await no(form('personal',{...p,moved_in:'2099-01-01'}),/moved in/);await no(form('personal',{...p,previous:[{line1:'9 First St',city:'Lublin',from_date:'2026-01-01'}]}),/earlier addresses/);
+ for(let n=0;n<2;n++)await form('personal',p);const list=await form('addresses');assert.deepEqual(list.map(x=>[x.line1,x.from_date,x.to_date]),[['1 New Road','2025-06-01',null],['2 Mid St','2021-01-01','2025-06-01'],['9 First St','2015-01-01','2021-01-01']]);
+ assert.equal((await portal('home')).person.first_name,'Patricia');await no(form('kin',{kin_name:'A'}),/required/);await form('kin',{kin_name:'Sam',kin_relationship:'Friend',kin_phone:'07000000001'});
+ await no(portal('submit'),/Still to finish: Right to work, Driving licence, Bank details, Tax details$/);
+ await db.query("insert into storage.objects(id,bucket_id,name) values(gen_random_uuid(),'besa-driver-private-evidence',$1)",[id+'/driver/x.pdf']);await portal('file.add',{kind:'dvla-check',name:'x.pdf',path:id+'/driver/x.pdf'});await no(portal('file.add',{kind:'background',name:'x',path:id+'/driver/x.pdf'}),/document type/);
+ await db.query("update besa_driver_profiles set stage='Active' where driver_id=$1",[id]);await no(form('personal',{...p,first_name:'Other'}),/locked/);await form('personal',{...p,line1:'5 Newer Road',moved_in:'2026-12-01',previous:[]});assert.equal((await form('addresses')).length,4);
+ await db.query("update besa_driver_profiles set stage='Offboarded' where driver_id=$1",[id]);await no(invite(id),/Start onboarding/);
+ const s=(await db.query('select private.besa_export_backup() s')).rows[0].s;assert.equal((await db.query('select private.besa_rehearse_backup($1) r',[s])).rows[0].r.verified,true);
+});

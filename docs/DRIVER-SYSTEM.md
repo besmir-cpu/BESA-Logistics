@@ -34,6 +34,12 @@ Test drivers: "Add test driver" on the Drivers page. They are marked TEST, use T
 
 Different on purpose: no VAT pot (VAT is paid to the driver), pay shown at £137.70 a route without a van rental line. The £15 weekly admin fee is kept, and like SAM it is taken after the minimum wage check. A non-VAT driver gets a payment statement. A VAT-registered driver gets a self-billed VAT invoice, only with a current signed self-billing agreement and a verified VAT number.
 
+## Inviting a driver
+
+Driver Records, Drivers, Add new driver (or Invite link on an existing one). The office gets a private link to send on WhatsApp. It lasts 7 days, works once (with a ten minute retry), and a new link stops the old one. Only a hash is stored. The function `besa-driver-invite` swaps it for a sign-in, so no email sender is needed. The driver then completes 8 saved steps: details with 3 years of addresses, next of kin, passport and right to work, licence, bank, tax, agreements, send.
+
+The older `/onboarding/` form no longer issues links. What it stored is kept.
+
 ## Go-live order
 
 1. Make the GitHub repository private before real drivers are added. Until then encrypted backups can be downloaded by other GitHub users.
@@ -43,7 +49,7 @@ Different on purpose: no VAT pot (VAT is paid to the driver), pay shown at £137
    Also check signed-in users cannot run functions they should not:
    `select p.oid::regprocedure from pg_proc p where p.pronamespace='public'::regnamespace and p.prosecdef and has_function_privilege('authenticated',p.oid,'execute');`
    Checked on the live database on 25 December 2026: every rule needs an administrator.
-4. Apply `20261225103000_document_log_mfa_payroll_drafts.sql`, `20261225120000_driver_platform.sql` and `20261225130000_driver_operations.sql` and `20261225140000_driver_extras.sql`.
+4. Apply `20261225103000_document_log_mfa_payroll_drafts.sql`, `20261225120000_driver_platform.sql` and `20261225130000_driver_operations.sql` , `20261225140000_driver_extras.sql` and `20261225160000_driver_invites.sql`.
 5. Deploy the functions `besa-candidate-intake` and `besa-driver-account`.
 6. In Supabase: turn off public sign-ups, add `https://besalogistics.co.uk/portal/` as a redirect address, set up an email sender (SMTP), and put `{{ .Token }}` in the sign-in email so it contains the code.
 7. Deploy the website. In Settings, check the company details.

@@ -5,6 +5,11 @@ export async function client(){
  if(!data.session)throw Error('Sign in on the main dashboard first, then come back here.');return c;
 }
 export const office=async(action,args)=>call(await client(),'besa_office',action,args);
+// A private link the office sends to one driver. Creating a new one stops the old one.
+export async function inviteLink(driverId){
+ const {data,error}=await (await client()).rpc('besa_driver_invite',{p_driver:driverId});if(error)throw Error(error.code==='P0001'?error.message:'The invite link could not be created.');
+ return {...data,link:'https://besalogistics.co.uk/portal/#invite='+data.token};
+}
 export const extras=async(action,args)=>call(await client(),'besa_extras',action,args);
 export const operations=async(action,args)=>call(await client(),'besa_operations',action,args);
 export async function driverAccount(driverId,action='enable'){

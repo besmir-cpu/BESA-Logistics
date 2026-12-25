@@ -52,40 +52,8 @@ function message(text,error=false){
 function safeDate(value){
  return value?new Date(value).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'—';
 }
-function linkbox(result,driver){
- const node=$('journey-invite-link');
- node.replaceChildren();
- if(!result?.link)return;
- const title=el('strong','Private candidate invitation — copy this link');
- const input=document.createElement('input');
- input.type='text';input.readOnly=true;input.value=result.link;
- input.setAttribute('aria-label','New candidate invitation link');
- const copy=el('button','Copy invitation link','button primary');copy.type='button';
- copy.addEventListener('click',async()=>{
-  try{await navigator.clipboard.writeText(result.link);message('Link copied. Send it privately to the candidate.');}
-  catch{input.focus();input.select();message('Select and copy the highlighted link.');}
- });
- const email=document.createElement('a');email.className='button';email.textContent='Create email';
- email.href='mailto:'+encodeURIComponent(driver.email||'')+'?subject='+
-  encodeURIComponent('BESA Logistics — complete your driver onboarding')+
-  '&body='+encodeURIComponent('Hello,\n\nPlease complete your secure BESA driver onboarding form using this private link (valid until '+safeDate(result.expires_at)+'):\n\n'+result.link+'\n\nDo not forward the link.\n\nThank you,\nBESA Logistics');
- node.append(title,input,copy,email);
- node.hidden=false;
-}
-async function generate(driver){
- if(!driver||!driver.email){message('Add the candidate email in their BESA driver profile first.',true);return;}
- if(!confirm('Generate a private invitation for '+driver.first_name+
-   '? This will revoke any older unfinished invitation links for this driver.'))return;
- const button=$('journey-create-invite');button.disabled=true;
- try{
-  const result=await adminRequest('create',{driverId:driver.id});
-  if(String(driver.id)!==currentDriver)return;
-  linkbox(result,driver);
-  message('Seven-day invitation created. You can now copy and send the secure link. No email has been sent automatically.');
-  await loadCandidatePanel(driver);
- }catch(error){message(error.message,true);}
- finally{button.disabled=false;}
-}
+// The older form no longer issues links. Everything is registered in Driver Records.
+function generate(driver){if(driver)location.href='records.html#driver/'+encodeURIComponent(driver.id);}
 function drawDetails(payload){
  const pane=$('journey-invite-details');pane.replaceChildren();
  if(!payload||!Object.keys(payload).length){
