@@ -46,7 +46,7 @@ cpSync('vendor/LICENSES.txt',resolve(office,'vendor/LICENSES.txt'));
 for(const name of ['candidate-onboarding.js','candidate-onboarding.css'])cpSync(name,resolve(onboarding,name));
 cpSync('candidate-onboarding.html',resolve(onboarding,'index.html'));
 const portal=resolve(output,'portal');mkdirSync(portal,{recursive:true});
-for(const name of ['index.html','portal.js','portal.css'])cpSync('portal/'+name,resolve(portal,name));
+for(const name of ['index.html','portal.js','setup.js','portal.css'])cpSync('portal/'+name,resolve(portal,name));
 for(const name of ['ui.mjs','document.mjs','document.css'])cpSync('platform/'+name,resolve(portal,name));
 cpSync('node_modules/@supabase/supabase-js/dist/umd/supabase.js',resolve(portal,'supabase.js'));
 for (const heroImage of ['besa-prime-van-front.jpg', 'besa-prime-van-front-768.jpg']) {
