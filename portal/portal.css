@@ -13,3 +13,4 @@ button{font:inherit;font-weight:700;min-height:46px;padding:9px 17px;border-radi
 .p-dialog{border:0;border-radius:16px;padding:22px;width:min(560px,94vw);max-height:92vh;overflow:auto;color:inherit}.p-dialog::backdrop{background:#10183099}
 @media print{.bar,nav{display:none!important}body{background:#fff;padding:0}}
 .quiz{border:0;padding:0;margin:0 0 20px}.quiz legend{font-weight:700;padding:0;margin-bottom:8px}.quiz .p-check{padding:9px 0}
+.faq{border-bottom:1px solid #eef1f7;padding:12px 0}.faq summary{font-weight:650;cursor:pointer;min-height:26px}.faq p{margin:8px 0 0}

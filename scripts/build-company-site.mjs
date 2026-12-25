@@ -19,8 +19,11 @@ function buildPublicPage(path,route){
 }
 for(const [path,route] of [['index.html','/'],['drivers/index.html','/drivers/'],['privacy/index.html','/privacy/']])buildPublicPage(path,route);
 mkdirSync(`${output}/drivers/thanks`,{recursive:true});writeFileSync(`${output}/drivers/thanks/index.html`,readFileSync(`${source}/drivers/thanks/index.html`,'utf8').replace('Independent company website preview','UK final-mile delivery'));
-for(const [name,title,message] of [['thanks','Thank you','Your enquiry has been received.'],['404','Page not found','The page you requested could not be found.']]){
- writeFileSync(`${output}/${name}.html`,`<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title} | BESA Logistics</title><link rel="stylesheet" href="/styles.css?v=5"></head><body><main class="container section"><h1>${title}</h1><p>${message}</p><a href="/">Return to BESA Logistics</a></main></body></html>`);
+// The page a visitor gets for a wrong address keeps the normal menu and ways to apply.
+const shell=readFileSync(`${output}/privacy/index.html`,'utf8').replaceAll('"../','"/').replaceAll('"./','"/').replace(/\s*<link rel="canonical"[^>]*>|\s*<meta property="og:url"[^>]*>/g,'').replace(/<meta name="description"[^>]*>/,'<meta name="robots" content="noindex">');
+const plainPage=(title,message)=>shell.replace(/<title>[\s\S]*?<\/title>/,`<title>${title} | BESA Logistics</title>`).replace(/<main[\s\S]*<\/main>/,`<main id="main" class="section"><div class="container"><h1>${title}</h1><p>${message}</p><div class="hero-actions"><a class="button button-primary" href="/drivers/#apply">Apply to drive</a> <a class="text-link" href="/">Go to the homepage</a></div></div></main>`);
+for(const [name,title,message] of [['thanks','Thank you','Your message has been sent. The BESA team will reply soon.'],['404','Page not found','That page does not exist or has moved.']]){
+ writeFileSync(`${output}/${name}.html`,plainPage(title,message));
 }
 const office=resolve(output,'office'),onboarding=resolve(output,'onboarding');
 mkdirSync(office,{recursive:true});mkdirSync(onboarding,{recursive:true});

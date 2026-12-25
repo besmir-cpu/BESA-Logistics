@@ -22,7 +22,13 @@ Office: `/office/records.html` and `/office/payroll.html`. Drivers: `/portal/`.
 | Rate cards, admin fee | Settings, Rates; dated, past weeks never change |
 | Users and roles | Settings, Office users (Owner, Payroll, Onboarding, Operations). They cover these screens, not the older office pages |
 
-Not built: performance scores, automatic DVLA or right-to-work checks, importing drivers from SAM, moving money. Van checks stay in the existing van check app; drivers get a link.
+| Dashboard cards | Overview; press a line to see those drivers |
+| Add New Driver, training date, invite | Drivers, Add new driver |
+| Add New Invoice, rate cards | Payments, New payment; Settings, Pay items |
+| Performance | Performance; load the Amazon weekly CSV |
+| FAQ | Driver help |
+
+Not built: automatic DVLA or right-to-work checks, importing drivers from SAM, moving money. Van checks stay in the existing van check app; drivers get a link.
 
 Test drivers: "Add test driver" on the Drivers page. They are marked TEST, use TEST- document numbers and are always left out of the bank file. Until an email sender (SMTP) is set up in Supabase, use "Get sign-in code" on the test driver's page. Codes cannot be shown for real drivers.
 
@@ -37,7 +43,7 @@ Different on purpose: no VAT pot (VAT is paid to the driver), pay shown at £137
    Also check signed-in users cannot run functions they should not:
    `select p.oid::regprocedure from pg_proc p where p.pronamespace='public'::regnamespace and p.prosecdef and has_function_privilege('authenticated',p.oid,'execute');`
    Checked on the live database on 25 December 2026: every rule needs an administrator.
-4. Apply `20261225103000_document_log_mfa_payroll_drafts.sql`, `20261225120000_driver_platform.sql` and `20261225130000_driver_operations.sql`.
+4. Apply `20261225103000_document_log_mfa_payroll_drafts.sql`, `20261225120000_driver_platform.sql` and `20261225130000_driver_operations.sql` and `20261225140000_driver_extras.sql`.
 5. Deploy the functions `besa-candidate-intake` and `besa-driver-account`.
 6. In Supabase: turn off public sign-ups, add `https://besalogistics.co.uk/portal/` as a redirect address, set up an email sender (SMTP), and put `{{ .Token }}` in the sign-in email so it contains the code.
 7. Deploy the website. In Settings, check the company details.
