@@ -16,7 +16,7 @@ export const sunday=d=>addDays(d,-new Date(d+'T00:00:00Z').getUTCDay());
 export const weekNo=s=>{const y=Number(s.slice(0,4)),jan=new Date(Date.UTC(y,0,1)),first=jan.getTime()-jan.getUTCDay()*86400000;return 1+Math.round((Date.parse(s+'T00:00:00Z')-first)/604800000);};
 export const week=s=>'Week '+weekNo(s)+' · '+day(s)+' to '+day(addDays(s,6));
 export const toPence=v=>{const t=String(v).replace(/[£,\s]/g,'');if(!/^\d+(\.\d{1,2})?$/.test(t))throw Error('Enter an amount such as 45.00');return Math.round(Number(t)*100);};
-export const FILES={'passport-cover':'Passport cover','passport-page':'Passport photo page','right-to-work':'Right to work document','licence-front':'Licence front','licence-back':'Licence back','selfie':'Selfie','dvla-check':'DVLA check result','proof-of-address':'Proof of address','toxicology':'Toxicology result','background':'Background check','induction':'Induction record','deduction-evidence':'Deduction evidence','incident':'Incident photo','other':'Other document'};
+export const FILES={'passport-cover':'Passport cover','passport-page':'Passport photo page','right-to-work':'Right to work document','licence-front':'Licence front','licence-back':'Licence back','selfie':'Selfie','dvla-check':'DVLA check result','proof-of-address':'Proof of address','proof-of-ni':'Proof of National Insurance number','courier-insurance':'Courier insurance','toxicology':'Toxicology result','background':'Background check','induction':'Induction record','deduction-evidence':'Deduction evidence','incident':'Incident photo','other':'Other document'};
 export const pill=(text,tone='grey')=>h('span',{class:'p-pill '+tone},text);
 export const sha256=async blob=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))].map(b=>b.toString(16).padStart(2,'0')).join('');
 let count=0;
@@ -32,7 +32,7 @@ export function field(f){
 export function readForm(form){const out={};for(const c of form.elements){if(!c.name)continue;out[c.name]=c.type==='checkbox'?c.checked:c.type==='file'?c.files[0]:c.value.trim();}return out;}
 export function formBox(fields,button,submit){
  const status=h('p',{class:'p-status',role:'status','aria-live':'polite'}),go=h('button',{class:'p-primary',type:'submit'},button);
- return h('form',{class:'p-form',onsubmit:async e=>{e.preventDefault();const form=e.currentTarget;if(go.disabled)return;go.disabled=true;status.className='p-status';status.textContent='Saving…';
+ return h('form',{class:'p-form',oninput:()=>{if(status.className.includes('error')){status.className='p-status';status.textContent='';}},onsubmit:async e=>{e.preventDefault();const form=e.currentTarget;if(go.disabled)return;go.disabled=true;status.className='p-status';status.textContent='Saving…';
   try{const done=await submit(readForm(form));status.textContent=typeof done==='string'?done:'Saved.';}catch(x){status.className='p-status error';status.textContent=x.message;}finally{go.disabled=false;}}},h('div',{class:'p-fields'},fields.map(field)),status,h('div',{class:'p-actions'},go));
 }
 export function ask(title,fields,button,submit,note){

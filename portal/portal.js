@@ -12,7 +12,7 @@ const STATE={done:['Done','good'],todo:['To do','grey'],review:['Being checked',
 const show=(...n)=>{view.replaceChildren(...n.flat().filter(Boolean));};
 const card=(...c)=>h('section',{class:'p-card'},c);
 const go=(label,fn,cls='')=>h('button',{type:'button',class:cls,onclick:async e=>{const b=e.currentTarget;b.disabled=true;try{await fn();}catch(x){let p=b.parentElement.querySelector('.p-alert');if(!p){p=h('p',{class:'p-alert',role:'alert'});b.after(p);}p.textContent=x.message;}finally{b.disabled=false;}}},label);
-const {steps}=setupSteps({db,portal,bucket:BUCKET,home:()=>home,card,form:(action,args)=>call(db,'besa_driver_form',action,args)});
+const {steps}=setupSteps({db,portal,bucket:BUCKET,home:()=>home,card,form:(action,args)=>call(db,'besa_driver_form',action,args),apply:(action,args)=>call(db,'besa_driver_application',action,args)});
 const starting=()=>['Invited','In progress'].includes(home.profile.stage),nextStep=()=>steps.findIndex(s=>!s.done());
 // Applicants see the onboarding form; drivers who have sent it see the driver portal and can sign out.
 const mode=form=>{tabs.hidden=form;out.hidden=form;document.title=form?FORM:'BESA driver portal';document.getElementById('brand').replaceChildren('BESA ',h('span',{},form?'Logistics Onboarding Form':'Drivers'));};
@@ -20,7 +20,7 @@ const mode=form=>{tabs.hidden=form;out.hidden=form;document.title=form?FORM:'BES
 let invite=(/^#invite=(.+)$/.exec(location.hash)||[])[1]||'';if(invite)history.replaceState(null,'',location.pathname);
 function welcome(){
  mode(true);
- show(h('h1',{},FORM),h('p',{},'Fill this in to drive with us. It takes about 15 minutes. You do not need a password or an account.'),card(h('h2',{},'Have these ready'),h('ul',{},['Your passport','Your driving licence','Your share code, if you do not have a British or Irish passport','Bank details and National Insurance number','Contact details for your next of kin'].map(t=>h('li',{},t))),h('p',{class:'p-note'},'Each step is saved, so you can stop and come back on this phone.'),go('Start',redeem,'p-primary')),h('p',{class:'p-note'},'This link is only for you. Do not share it.'));
+ show(h('h1',{},FORM),h('p',{},'Fill this in to drive with us. It takes about 20 minutes. You do not need a password or an account.'),card(h('h2',{},'Have these ready'),h('ul',{},['Your passport','Your driving licence','Your share code, if you do not have a British or Irish passport','Proof of address, less than 3 months old','Your addresses for the last 7 years','Bank details','Proof of your National Insurance number','Contact details for your next of kin'].map(t=>h('li',{},t))),h('p',{class:'p-note'},'Each step is saved, so you can stop and come back on this phone.'),go('Start',redeem,'p-primary')),h('p',{class:'p-note'},'This link is only for you. Do not share it. BESA keeps application details for 3 years.'));
 }
 async function redeem(){
  const r=await fetch(URL_+'/functions/v1/besa-driver-invite',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({token:invite})}).catch(()=>{throw Error('No connection. Check your signal and try again.');});
@@ -43,7 +43,7 @@ function signIn(){
  const second=(have)=>show(h('h1',{},have?'Enter your code':'Check your email'),h('p',{class:'p-note'},have?'For '+email+'.':'If '+email+' is registered with BESA, a code is on its way. Check your junk folder too.'),card(formBox([{name:'code',label:have?'Code':'Code from the email',required:true,inputMode:'numeric',autocomplete:'one-time-code',max:10}],'Sign in',async v=>{const {error}=await db.auth.verifyOtp({email,token:v.code.replace(/\s/g,''),type:'email'});if(error)throw Error('That code did not work. Check it, or ask for a new one.');await draw();return '';}),h('button',{type:'button',class:'p-link',onclick:first},'Use a different email')));
  first();
 }
-const TODO={details:'you','right-to-work':'right-to-work',licence:'licence',bank:'bank',tax:'tax',agreements:'documents'};
+const TODO={details:'you','right-to-work':'right-to-work',licence:'licence',bank:'bank',tax:'tax',agreements:'documents',application:'me'};
 function pageHome(){
  if(starting()){const n=nextStep();return [h('h1',{},'Hello '+home.person.first_name),h('p',{class:'p-note'},n<0?'Everything is filled in. Check it and send it to BESA.':steps.filter(s=>!s.done()).length+' of '+steps.length+' steps left before you can start.'),card(h('ul',{class:'p-list'},steps.map((s,i)=>h('li',{},h('a',{href:'#setup/'+(i+1)},s.title),pill(s.done()?'Done':'To do',s.done()?'good':'warn')))),h('div',{class:'p-actions',style:'margin-top:16px'},h('button',{type:'button',class:'p-primary',onclick:()=>{location.hash='setup/'+(n<0?steps.length+1:n+1);}},n<0?'Check and send':n===0?'Start':'Continue'))),...work.announcements.filter(a=>a.must_confirm&&!a.confirmed_at).map(notice),trainingCard()];}
  const p=home.progress,left=p.filter(s=>['todo','rejected','expired'].includes(s.state)&&!(s.key==='agreements'&&!s.missing)),stage=home.profile.stage,latest=home.invoices[0];
@@ -93,7 +93,7 @@ function pageAgreement(id){
   if(await sha256(data)!==r.sha256)throw Error('This document does not match the published version. Do not sign it. Tell the office.');
   place.replaceChildren(h('a',{href:URL.createObjectURL(new Blob([data],{type:'application/pdf'})),target:'_blank',rel:'noopener',onclick:()=>{seen=r.sha256;if(!a.signed_at)sign.hidden=false;}},'Read '+a.title+' (PDF)'));},'p-primary'),place),sign];
 }
-const pages={home:pageHome,pay:pagePay,documents:pageDocuments,me:pageMe,you:single('you'),kin:single('kin'),'right-to-work':single('right-to-work'),licence:single('licence'),bank:single('bank'),tax:single('tax'),incident:pageIncident,training:pageTraining,news:pageNews,help:pageHelp,scores:pageScores};
+const pages={home:pageHome,pay:pagePay,documents:pageDocuments,me:pageMe,you:single('you'),background:single('background'),work:single('work'),declarations:single('declarations'),kin:single('kin'),'right-to-work':single('right-to-work'),licence:single('licence'),bank:single('bank'),tax:single('tax'),incident:pageIncident,training:pageTraining,news:pageNews,help:pageHelp,scores:pageScores};
 async function draw(){
  const mine=++turn,{data}=await db.auth.getSession();if(invite){welcome();return;}if(!data.session){signIn();return;}
  try{
