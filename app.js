@@ -611,7 +611,7 @@
       if(!verified){setReady(false);return;}
       // Go back to the page that asked for the sign-in. Only office pages are accepted.
       const next=new URLSearchParams(location.search).get('next')||'';
-      if(/^(records|rota|payroll)\.html(#[\w/-]{0,80})?$/.test(next)){location.replace(next);return;}
+      if(/^(records|payroll)\.html(#[\w/-]{0,80})?$/.test(next)){location.replace(next);return;}
       $('login-screen').hidden=true;$('app-shell').hidden=false;
       if(oldId!==session.user.id||!state.ready)setTimeout(refresh,0);
     }).catch(error=>{

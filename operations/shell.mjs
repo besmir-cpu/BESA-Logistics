@@ -5,23 +5,24 @@ const icon=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg
 export const MENU=[
  ['Home',icon('M4 11l8-7 8 7v9h-5v-6H9v6H4z'),[['Home','index.html#dashboard']]],
  ['Drivers',icon('M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 3.6-6 8-6s8 2 8 6'),[['Drivers','records.html#drivers'],['Checklist','records.html#checklist'],['Agreements','records.html#agreements'],['Training','records.html#training'],['Performance','records.html#performance']]],
- ['Rota',icon('M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'),[['Rota','rota.html#rota'],['Van allocation','rota.html#vans']]],
- ['Fleet',icon('M2 6h12v11H2zM14 10h4l4 4v3h-8M7 19.5a2 2 0 100-4 2 2 0 000 4zM17 19.5a2 2 0 100-4 2 2 0 000 4z'),[['Vehicles','index.html#vehicles'],['Due dates','index.html#compliance'],['Incidents','records.html#incidents'],['Equipment','records.html#equipment']]],
- ['Pay',icon('M17 7a4 4 0 00-7.5 2v7c0 2-1 3-2.5 4h11M6 13h8'),[['Invoices','records.html#payments'],['Load pay sheet','records.html#paysheet'],['Work out pay','payroll.html'],['Deductions','records.html#deductions']]],
+ ['Rota',icon('M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'),[['Today','records.html#today'],['Rota','records.html#rota']]],
+ ['Fleet',icon('M2 6h12v11H2zM14 10h4l4 4v3h-8M7 19.5a2 2 0 100-4 2 2 0 000 4zM17 19.5a2 2 0 100-4 2 2 0 000 4z'),[['Van status','records.html#vans'],['Vehicles','index.html#vehicles'],['Van checks','records.html#checks'],['Damage','records.html#damage'],['Due dates','index.html#compliance'],['Incidents','records.html#incidents'],['Equipment','records.html#equipment']]],
+ ['Pay',icon('M17 7a4 4 0 00-7.5 2v7c0 2-1 3-2.5 4h11M6 13h8'),[['Invoices','records.html#payments'],['Build pay','records.html#buildpay'],['Deductions','records.html#deductions'],['Money','records.html#money']]],
  ['Messages',icon('M4 5h16v11H9l-5 4z'),[['Questions','records.html#questions'],['Announcements','records.html#announcements'],['Driver help','records.html#help']]],
  ['Reports',icon('M5 20V10M12 20V4M19 20v-7'),[['Reports','records.html#reports'],['Activity log','index.html#activity']]],
  ['Settings',icon('M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM9 19.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z'),[['Settings','records.html#settings']]]
 ];
-const START={'index.html':'dashboard','records.html':'drivers','rota.html':'rota','payroll.html':''},DETAIL={driver:'drivers',payment:'payments'};
+const START={'index.html':'dashboard','records.html':'drivers'},DETAIL={driver:'drivers',payment:'payments',van:'vans',rotapaste:'rota',paysheet:'buildpay',vancosts:'money'};
 // Which menu item an address belongs to. Detail pages sit under their list.
 export function where(path,hash){
  let file=path.split('/').pop()||'index.html';if(!file.endsWith('.html'))file+='.html';
  let part=hash.replace(/^#/,'').split('/')[0]||START[file]||'';part=DETAIL[part]||part;
  const find=t=>{for(const [name,,pages] of MENU)for(const p of pages)if(p[1]===t)return {file,group:name,page:p[1],title:p[0],pages};};
- return find(file+(part&&file!=='payroll.html'?'#'+part:''))||find(file+(START[file]?'#'+START[file]:''))||find('index.html#dashboard');
+ if(file==='payroll.html')return {...find('records.html#buildpay'),file};
+ return find(file+(part?'#'+part:''))||find(file+(START[file]?'#'+START[file]:''))||find('index.html#dashboard');
 }
 // Where to go after signing in. Only the office's own pages are accepted.
-export const safeNext=v=>/^(records|rota|payroll)\.html(#[\w/-]{0,80})?$/.test(v||'')?v:'';
+export const safeNext=v=>/^(records|payroll)\.html(#[\w/-]{0,80})?$/.test(v||'')?v:'';
 const make=(tag,cls,html='')=>{const n=document.createElement(tag);if(cls)n.className=cls;n.innerHTML=html;return n;};
 function mount(){
  const host=document.getElementById('app-shell')||document.body,home=host!==document.body;

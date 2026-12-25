@@ -35,3 +35,4 @@ export async function saveContact(id,values){
  const {data,error}=await (await client()).from('besa_drivers').update(values).eq('id',id).select('id');
  if(error)throw Error(error.code==='23505'?'Another driver already uses that email.':'The details could not be saved.');if(!data?.length)throw Error('The details could not be saved.');
 }
+export const dsp=async(action,args)=>call(await client(),'besa_dsp',action,args);

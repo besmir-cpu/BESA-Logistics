@@ -61,12 +61,8 @@ jobs:
           node-version: '22'
       - name: Check core website syntax
         run: node --check app.js
-      - name: Check rota scripts
-        run: |
-          node --input-type=module --check < rota/preview-v2.js
-          node --input-type=module --check < rota/van-allocation.js
-          node --input-type=module --check < rota/rules.mjs
-          node --test rota/van-rules.test.mjs
+      - name: Test the rota and pay rules
+        run: node --test platform/rota.test.mjs
       - name: Test weekly pay calculation
         run: node --test payroll/engine.test.mjs
       - name: Test Horizon design consistency and accessibility
@@ -87,6 +83,7 @@ jobs:
           node --test tests/candidate-security.test.mjs
       - name: Confirm old addresses still lead somewhere
         run: |
+          grep -q 'url=records.html#rota' rota.html
           grep -q 'url=payroll.html' payments.html
           grep -q 'url=payroll.html' payment-tracker.html
           grep -q 'url=records.html#drivers' recruitment.html

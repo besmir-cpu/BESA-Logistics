@@ -1,5 +1,6 @@
 import {h,pounds,day,week,weekNo,pill,FILES,ask,formBox,prepare,upload,openFile,sha256,call} from './ui.mjs';
 import {setupSteps} from './setup.js';
+import {workPages} from './work.js';
 import {paymentDocument,printDocument} from './document.mjs';
 const URL_='https://xyicnwfwsmbfcputqrbn.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh5aWNud2Z3c21iZmNwdXRxcmJuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIwNzUzNTMsImV4cCI6MjEwNzY1MTM1M30.OKonsZOakM-_VQJ63mzXuB6UWCV-3h-Y28dz3guyuG4';
 // Separate from the office sign-in, so the two never mix in one browser.
@@ -12,8 +13,12 @@ const STATE={done:['Done','good'],todo:['To do','grey'],review:['Being checked',
 const show=(...n)=>{view.replaceChildren(...n.flat().filter(Boolean));};
 const card=(...c)=>h('section',{class:'p-card'},c);
 const go=(label,fn,cls='')=>h('button',{type:'button',class:cls,onclick:async e=>{const b=e.currentTarget;b.disabled=true;try{await fn();}catch(x){let p=b.parentElement.querySelector('.p-alert');if(!p){p=h('p',{class:'p-alert',role:'alert'});b.after(p);}p.textContent=x.message;}finally{b.disabled=false;}}},label);
-const {steps}=setupSteps({db,portal,bucket:BUCKET,home:()=>home,card,form:(action,args)=>call(db,'besa_driver_form',action,args),apply:(action,args)=>call(db,'besa_driver_application',action,args)});
+const {steps:allSteps}=setupSteps({db,portal,bucket:BUCKET,home:()=>home,card,form:(action,args)=>call(db,'besa_driver_form',action,args),apply:(action,args)=>call(db,'besa_driver_application',action,args)});
+// Current drivers were vetted before, so they only confirm the essentials.
+let steps=allSteps;
+let days={shifts:[],unavailable:[],today:''};const jobsNow=workPages({db,bucket:BUCKET,call,card,go,home:()=>home,days:()=>days,checkLink:()=>work.van_check_url,draw:()=>draw()});
 // Signing comes later, once the office has approved these details.
+const short=()=>{steps=home.profile.existing?allSteps.filter(s=>!['background','work','declarations'].includes(s.key)):allSteps;};
 const starting=()=>['Invited','In progress'].includes(home.profile.stage),nextStep=()=>steps.findIndex(s=>!s.done());
 // Applicants see the onboarding form; drivers who have sent it see the driver portal and can sign out.
 const mode=form=>{tabs.hidden=form;out.hidden=form;document.title=form?FORM:'BESA driver portal';document.getElementById('brand').replaceChildren('BESA ',h('span',{},form?'Logistics Onboarding Form':'Drivers'));};
@@ -29,7 +34,7 @@ async function redeem(){
  const r=await fetch(URL_+'/functions/v1/besa-driver-invite',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({token:invite})}).catch(()=>{throw Error('No connection. Check your signal and try again.');});
  const x=await r.json().catch(()=>({}));if(!r.ok)throw Error(x.error||'Could not open your link. Try again.');
  await db.auth.signOut({scope:'local'});const {error}=await db.auth.verifyOtp({email:x.email,token:x.code,type:'email'});if(error)throw Error('Could not open your link. Press Start again.');
- invite='';home=await portal('home');location.hash=toSign==='&pay'?'pay':starting()?'setup/'+(nextStep()+1||steps.length+1):'home';await draw();
+ invite='';home=await portal('home');short();location.hash=toSign==='&pay'?'pay':starting()?'setup/'+(nextStep()+1||steps.length+1):'home';await draw();
 }
 async function pageSetup(n){
  n=Math.min(Math.max(Number(n)||1,1),steps.length+1);const total=steps.length+1,bar=h('div',{class:'steps',role:'progressbar','aria-valuemin':1,'aria-valuemax':total,'aria-valuenow':n,'aria-label':'Registration progress'},Array.from({length:total},(_,i)=>h('i',{class:i<n-1?'done':i===n-1?'now':''})));
@@ -48,17 +53,18 @@ function signIn(){
 }
 const TODO={details:'you','right-to-work':'right-to-work',licence:'licence',bank:'bank',tax:'tax',agreements:'documents',application:'me'};
 function pageHome(){
- if(starting()){const n=nextStep();return [h('h1',{},'Hello '+home.person.first_name),h('p',{class:'p-note'},n<0?'Everything is filled in. Check it and send it to BESA.':steps.filter(s=>!s.done()).length+' of '+steps.length+' steps left. BESA then checks your details, and you sign your documents.'),card(h('ul',{class:'p-list'},steps.map((s,i)=>h('li',{},h('a',{href:'#setup/'+(i+1)},s.title),pill(s.done()?'Done':'To do',s.done()?'good':'warn')))),h('div',{class:'p-actions',style:'margin-top:16px'},h('button',{type:'button',class:'p-primary',onclick:()=>{location.hash='setup/'+(n<0?steps.length+1:n+1);}},n<0?'Check and send':n===0?'Start':'Continue'))),...work.announcements.filter(a=>a.must_confirm&&!a.confirmed_at).map(notice),trainingCard()];}
+ if(starting()){const n=nextStep();return [h('h1',{},'Hello '+home.person.first_name),home.profile.existing?jobsNow.next():'',h('p',{class:'p-note'},n<0?'Everything is filled in. Check it and send it to BESA.':steps.filter(s=>!s.done()).length+' of '+steps.length+' steps left. BESA then checks your details, and you sign your documents.'),card(h('ul',{class:'p-list'},steps.map((s,i)=>h('li',{},h('a',{href:'#setup/'+(i+1)},s.title),pill(s.done()?'Done':'To do',s.done()?'good':'warn')))),h('div',{class:'p-actions',style:'margin-top:16px'},h('button',{type:'button',class:'p-primary',onclick:()=>{location.hash='setup/'+(n<0?steps.length+1:n+1);}},n<0?'Check and send':n===0?'Start':'Continue'))),...work.announcements.filter(a=>a.must_confirm&&!a.confirmed_at).map(notice),trainingCard()];}
  const stage=home.profile.stage,part=n=>h('p',{class:'p-note stepno'},'Part '+n+' of 2'),notices=work.announcements.filter(a=>a.must_confirm&&!a.confirmed_at).map(notice);
  if(stage==='Awaiting approval'){const fixes=home.progress.filter(q=>['todo','rejected','expired'].includes(q.state)&&q.key!=='agreements');return [part(1),h('h1',{},fixes.length?'Something needs fixing':'Thank you, '+home.person.first_name),fixes.length?card(h('ul',{class:'p-list'},fixes.map(q=>h('li',{},h('span',{},h('a',{href:'#'+TODO[q.key]},q.label),q.reason&&h('small',{},q.reason)),pill(...STATE[q.state]))))):card(h('p',{},'All sent. BESA is checking your details.'),h('p',{class:'p-note'},'Once they are approved, BESA will message you to sign your documents. That takes a few minutes.')),...notices,trainingCard()];}
  if(stage==='Signing'){const docs=home.agreements,next=docs.find(a=>!a.signed_at),left=docs.filter(a=>!a.signed_at).length;return [part(2),h('h1',{},next?'You’re approved. Now sign':'All signed'),h('p',{class:'p-note'},next?'Read each document, then tap Sign here. Your name and signature are added for you.':'Thank you, '+home.person.first_name+'. BESA will confirm when you are ready to start.'),card(h('ul',{class:'p-list'},docs.map(a=>h('li',{},h('a',{href:'#agreement/'+a.id},a.title),pill(a.signed_at?'Signed':'To sign',a.signed_at?'good':'warn')))),next&&h('div',{class:'p-actions',style:'margin-top:16px'},h('button',{type:'button',class:'p-primary',onclick:()=>{location.hash='agreement/'+next.id;}},left===docs.length?'Read and sign':'Carry on, '+left+' left'))),...notices,trainingCard()];}
  const p=home.progress,left=p.filter(s=>['todo','rejected','expired'].includes(s.state)&&!(s.key==='agreements'&&!s.missing)),latest=home.invoices[0];
  return [h('h1',{},'Hello '+home.person.first_name),stage==='Active'?'':h('p',{class:'p-note'},left.length?left.length+(left.length===1?' thing':' things')+' to finish before you can start.':'Everything is filled in. Send it to BESA to check.'),
   ...work.announcements.filter(a=>a.must_confirm&&!a.confirmed_at).map(notice),
+  jobsNow.next(),
   latest?card(h('p',{class:'p-note'},'Latest invoice · week '+weekNo(latest.week_start)),h('p',{class:'big'},pounds(latest.payable)),h('p',{},pill(latest.status==='Published'?'On its way':latest.status,latest.status==='Paid'?'good':'warn')),h('a',{href:'#payment/'+latest.id},'See how this was worked out')):'',
   card(h('h2',{},stage==='Active'?'Your record':'Get set up'),h('ul',{class:'p-list'},p.map(s=>h('li',{},h('span',{},h('a',{href:'#'+TODO[s.key]},s.label),s.reason&&s.state==='rejected'?h('small',{},s.reason):s.expires_on&&h('small',{},'Until '+day(s.expires_on))),pill(...STATE[s.state])))),
    ''),
-  card(h('h2',{},'At work'),h('ul',{class:'p-list'},work.van_check_url&&h('li',{},h('a',{href:work.van_check_url,target:'_blank',rel:'noopener'},'Do a van check')),h('li',{},h('a',{href:'#incident'},'Report an incident'),work.incidents.length?h('small',{},work.incidents.length+' sent'):''),h('li',{},h('a',{href:'#training'},'Safety training'),work.courses.length?pill(work.courses.some(c=>!c.passed_at)?work.courses.filter(c=>!c.passed_at).length+' to do':'Done',work.courses.some(c=>!c.passed_at)?'warn':'good'):''),h('li',{},h('a',{href:'#news'},'Messages from BESA')),more.performance.length>0&&h('li',{},h('a',{href:'#scores'},'My performance')),h('li',{},h('a',{href:'#help'},'Help'))),work.devices.length?h('p',{class:'p-note'},'You have: '+work.devices.map(d=>d.tag).join(', ')):''),
+  card(h('h2',{},'At work'),h('ul',{class:'p-list'},work.van_check_url?h('li',{},h('a',{href:work.van_check_url,target:'_blank',rel:'noopener'},'Do a van check')):h('li',{},h('a',{href:'#check'},'End of shift van photos')),h('li',{},h('a',{href:'#incident'},'Report an incident'),work.incidents.length?h('small',{},work.incidents.length+' sent'):''),h('li',{},h('a',{href:'#training'},'Safety training'),work.courses.length?pill(work.courses.some(c=>!c.passed_at)?work.courses.filter(c=>!c.passed_at).length+' to do':'Done',work.courses.some(c=>!c.passed_at)?'warn':'good'):''),h('li',{},h('a',{href:'#news'},'Messages from BESA')),more.performance.length>0&&h('li',{},h('a',{href:'#scores'},'My performance')),h('li',{},h('a',{href:'#help'},'Help'))),work.devices.length?h('p',{class:'p-note'},'You have: '+work.devices.map(d=>d.tag).join(', ')):''),
   stage!=='Active'?trainingCard():''];
 }
 const trainingCard=()=>home.profile.training_at?card(h('h2',{},'Your training'),h('p',{},new Intl.DateTimeFormat('en-GB',{dateStyle:'full',timeStyle:'short',timeZone:'Europe/London'}).format(new Date(home.profile.training_at))),h('p',{},[home.profile.training_location,home.profile.training_address].filter(Boolean).join(', '))):'';
@@ -109,11 +115,11 @@ function pageAgreement(id){
  }catch(e){box.replaceChildren(h('p',{class:'p-alert'},e.message),go('Try again',draw));}})();
  return [...top,h('p',{class:'p-note'},waiting.length===1?'This is the last one to sign.':waiting.length+' documents left to sign.'),link,box,bar];
 }
-const pages={home:pageHome,pay:pagePay,documents:pageDocuments,me:pageMe,you:single('you'),background:single('background'),work:single('work'),declarations:single('declarations'),kin:single('kin'),'right-to-work':single('right-to-work'),licence:single('licence'),bank:single('bank'),tax:single('tax'),incident:pageIncident,training:pageTraining,news:pageNews,help:pageHelp,scores:pageScores};
+const pages={home:pageHome,rota:jobsNow.rota,check:jobsNow.check,pay:pagePay,documents:pageDocuments,me:pageMe,you:single('you'),background:single('background'),work:single('work'),declarations:single('declarations'),kin:single('kin'),'right-to-work':single('right-to-work'),licence:single('licence'),bank:single('bank'),tax:single('tax'),incident:pageIncident,training:pageTraining,news:pageNews,help:pageHelp,scores:pageScores};
 async function draw(){
  const mine=++turn,{data}=await db.auth.getSession();if(invite&&toSign==='&pay'&&data.session){invite='';location.hash='pay';return;}if(invite){welcome();return;}if(!data.session){signIn();return;}
  try{
-  home=await portal('home');if(home.profile.stage!=='Offboarded')[work,more]=await Promise.all([jobs('home'),call(db,'besa_driver_extras','home')]);if(mine!==turn)return;mode(!['Active','Offboarded'].includes(home.profile.stage));const [page,id]=(location.hash.slice(1)||'home').split('/');
+  home=await portal('home');short();if(home.profile.stage!=='Offboarded')[work,more,days]=await Promise.all([jobs('home'),call(db,'besa_driver_extras','home'),jobsNow.load()]);if(mine!==turn)return;mode(!['Active','Offboarded'].includes(home.profile.stage)&&!home.profile.existing);const [page,id]=(location.hash.slice(1)||'home').split('/');
   for(const a of tabs.children){if(a.hash.slice(1)===({payment:'pay',agreement:'documents'}[page]||page))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
   const nodes=page==='setup'?await pageSetup(id):page==='payment'&&id?await pagePayment(id):page==='course'&&id?await pageCourse(id):page==='agreement'&&id?pageAgreement(id):await (pages[page]||pageHome)();if(mine===turn)show(nodes);
  }catch(e){if(mine!==turn)return;out.hidden=false;show(h('h1',{},'Something went wrong'),h('p',{},e.message),go('Try again',draw));}

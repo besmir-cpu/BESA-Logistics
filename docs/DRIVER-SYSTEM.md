@@ -10,14 +10,26 @@ Office: `/office/`. Drivers: `/portal/`.
 |---|---|
 | Home | What needs doing across drivers, pay and fleet |
 | Drivers | Drivers, Checklist, Agreements, Training, Performance |
-| Rota | Rota, Van allocation |
-| Fleet | Vehicles, Due dates, Incidents, Equipment |
-| Pay | Invoices, Load pay sheet, Work out pay, Deductions |
+| Rota | Today, Rota |
+| Fleet | Van status, Vehicles, Van checks, Damage, Due dates, Incidents, Equipment |
+| Pay | Invoices, Build pay, Deductions, Money (and Van costs) |
 | Messages | Questions, Announcements, Driver help |
 | Reports | Reports, Activity log |
 | Settings | Company, rates, office users, password |
 
 Removed on 25 December 2026, because each repeated another page: the second Overview, the old Drivers & Onboarding area, Payments (work summary), Payment Tracker (the Google Sheet is the one in use) and the first registration form. Nothing was saved in them on the server except two empty driver checklists, which the Checklist page still uses. Old addresses redirect.
+
+## Daily running
+
+Tables and rules: `20261225230000_dsp_operations.sql`. Entry points: `besa_dsp` (office) and `besa_driver_dsp` (drivers).
+
+- **Rota** (`platform/rota.js`, rules in `rota.mjs`): one shift per driver per day, saved on each tap and logged. Drivers see only published weeks and answer yes or no. A change of shift clears their answer.
+- **Today**: vans. A van goes out once a day and only if it is Active, has no open repair, is not marked uninsured and its MOT has not ended. "Give out vans" keeps each driver's usual van.
+- **Damage**: a morning report goes to whoever had the van last before that day. A charge creates an approved deduction with the photo and the driver's explanation.
+- **Build pay**: worked days, trainee days, extras, lead pay and deductions, through the same calculation as the Amazon file. Trainee days are held until Amazon shows the ridealong once its file is loaded.
+- **Load from Google Sheets** (Rota page): pastes of the driver list, ROTA tab and Van Allocation tab. Always previewed. The sheets are never changed.
+- **Current drivers** (`existing`) skip the application questions; they still confirm details, bank, tax and documents and sign the agreements.
+- The built-in van photo check is used only when the van check link in Settings is empty. Before switching, add the 30-day photo clean-up.
 
 ## What SAM has and where it is here
 

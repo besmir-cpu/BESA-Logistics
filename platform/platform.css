@@ -28,3 +28,20 @@
 .p-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}.p-grid .p-card{margin:0}.p-grid .p-list li{padding:8px 0}
 @media(max-width:560px){.p-grid{gap:12px}}
 .p-dialog a.p-button,.p-shell a.p-button{display:inline-flex;align-items:center;font-weight:700;border-radius:9px;min-height:42px;padding:8px 15px;background:#4858d9;color:#fff;text-decoration:none}
+
+.p-shell a.p-plainlink{box-sizing:border-box;margin:0;display:inline-flex;align-items:center;font-weight:700;border-radius:9px;min-height:42px;padding:8px 15px;border:1px solid #c9d2e6;background:#fff;color:#2c3a8f;text-decoration:none}
+.p-table small.warn,.rota small.warn{color:#a3261f}.p-kpis strong.bad{color:#b3261e}
+/* Rota: one row a driver, one tap a day */
+.cell{display:inline-flex;align-items:center;justify-content:center;min-width:52px;min-height:38px;padding:3px 8px;border-radius:7px;border:1px solid #dde3ef;background:#fff;color:#192443;font:700 13px 'DM Sans',sans-serif}
+.cell.c1{background:#d7e3ff;border-color:#b4c8fb;color:#1c3c8f}.cell.c2{background:#d3f2ec;border-color:#a5dfd3;color:#0b5a50}.cell.ew{background:#e6dcff;border-color:#cdbcf8;color:#4b2f96}.cell.ra{background:#ffe3c2;border-color:#f6c78f;color:#7a4300}.cell.sb{background:#fff4c4;border-color:#ecd97c;color:#654f00}.cell.h{background:#f9d9e3;border-color:#eeb3c6;color:#8a1f46}.cell.o{background:#dfe5ee;border-color:#c0cbdb;color:#2f3c55}.cell.r{background:#f4f6fa;color:#68748c}
+.codes{display:flex;gap:7px;flex-wrap:wrap}.p-shell .codes .cell,.p-dialog .codes .cell{min-height:42px;font-weight:700}.p-shell .codes .cell[aria-pressed=true],.p-dialog .codes .cell[aria-pressed=true]{outline:3px solid #4858d9;outline-offset:1px}
+.brush{position:sticky;top:0;z-index:6;background:#f6f8ff;padding:8px 0;margin-bottom:8px}
+.rota{overflow:auto;max-height:78vh;border:1px solid #dbe2f0;border-radius:12px;background:#fff}
+.rota table{border-collapse:separate;border-spacing:0;width:100%}.rota th,.rota td{padding:3px;border-bottom:1px solid #eef1f7;font-size:14px;text-align:center;background:#fff}
+.rota th[scope=row],.rota thead th:first-child{position:sticky;left:0;z-index:2;text-align:left;padding:3px 12px;min-width:170px;border-right:1px solid #dbe2f0;font-weight:600}.rota thead th{position:sticky;top:0;z-index:3;height:42px}.rota thead tr:first-child th:first-child{z-index:5}
+.rota thead .now{background:#e9edff}.rota th small{margin-left:7px;font-weight:600;color:#55637d;font-size:12px}.rota .sum th,.rota .sum td{position:static;height:32px;color:#55637d;background:#fafbff}.rota .sum th{position:sticky;left:0}.rota .sum td.low{color:#b3261e}.rota .sum td.high{color:#0f5c3c}.rota .sum td{cursor:pointer}
+.p-shell .rota tbody button.cell{width:100%;min-width:58px;font-weight:700}.p-shell .rota tbody button.cell.away{background-image:repeating-linear-gradient(135deg,transparent 0 6px,#b3261e2b 6px 9px)}.p-shell .rota .cell.no{box-shadow:inset 0 -3px #cf3b32}.p-shell .rota .cell.yes{box-shadow:inset 0 -3px #1e9e6a}.p-shell .rota .cell.out{text-decoration:line-through}.rota .days{font-weight:700}.rota .days.low{color:#b3261e}
+.p-shell select{font:inherit;font-size:15px;min-height:42px;padding:6px 10px;border:1px solid #b9c4da;border-radius:9px;background:#fff;max-width:100%}
+.photos{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}.photos figure{margin:0}.photos figcaption{font-size:12.5px;color:#55637d;margin-top:3px}.p-shell .photos button,.p-dialog .photos button{width:132px;height:100px;padding:0;overflow:hidden;border-radius:9px;background:#eef1f7;color:#55637d;font-weight:600}.photos img{width:100%;height:100%;object-fit:cover;display:block}
+.p-dialog.photo{width:min(1100px,96vw)}.p-dialog.photo img{max-width:100%;max-height:78vh;display:block;margin:0 auto 14px}.p-dialog.wide{width:min(960px,96vw)}
+@media(max-width:560px){.rota th[scope=row],.rota thead th:first-child{min-width:112px;max-width:112px;padding:3px 7px;font-size:13px}.rota th small{display:block;margin:0}.p-shell .rota tbody button.cell{min-width:50px;padding:2px;font-size:12px}.photos .p-shell button{width:46%}.brush{top:56px}}

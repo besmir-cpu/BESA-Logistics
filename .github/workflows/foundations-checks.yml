@@ -34,7 +34,7 @@ jobs:
           node --check operations/mfa.js
           node --experimental-strip-types --check supabase/functions/besa-encrypted-backup/index.ts
           node --experimental-strip-types --check supabase/functions/besa-recovery-validation/index.ts
-          node --test tests/*.test.mjs operations/*.test.mjs rota/*.test.mjs platform/*.test.mjs payroll/*.test.mjs design/*.test.mjs
+          node --test tests/*.test.mjs operations/*.test.mjs platform/*.test.mjs payroll/*.test.mjs design/*.test.mjs
       - name: Test the driver database rules
         run: |
           bash tests/database/prepare.sh
@@ -42,6 +42,8 @@ jobs:
           psql "$BESA_TEST_DB" -c 'create database operations_test template postgres'
           psql "$BESA_TEST_DB" -c 'create database extras_test template postgres'
           psql "$BESA_TEST_DB" -c 'create database invites_test template postgres'
+          psql "$BESA_TEST_DB" -c 'create database dsp_test template postgres'
+          BESA_TEST_DB=postgres://postgres@127.0.0.1:5544/dsp_test node --test tests/database/dsp.test.mjs
           node --test tests/database/platform.test.mjs
           BESA_TEST_DB=postgres://postgres@127.0.0.1:5544/extras_test node --test tests/database/extras.test.mjs
           BESA_TEST_DB=postgres://postgres@127.0.0.1:5544/invites_test node --test tests/database/invites.test.mjs
