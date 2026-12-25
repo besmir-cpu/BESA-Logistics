@@ -1,4 +1,4 @@
--- NOT APPLIED. Needs owner approval. Additive: no existing record is changed.
+-- Additive: no existing business record is changed.
 begin;
 -- 1. Office access always needs the second sign-in step.
 -- An administrator without an authenticator can still enrol at next sign-in.

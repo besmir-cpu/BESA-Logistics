@@ -16,7 +16,7 @@ export const sunday=d=>addDays(d,-new Date(d+'T00:00:00Z').getUTCDay());
 export const weekNo=s=>{const y=Number(s.slice(0,4)),jan=new Date(Date.UTC(y,0,1)),first=jan.getTime()-jan.getUTCDay()*86400000;return 1+Math.round((Date.parse(s+'T00:00:00Z')-first)/604800000);};
 export const week=s=>'Week '+weekNo(s)+' · '+day(s)+' to '+day(addDays(s,6));
 export const toPence=v=>{const t=String(v).replace(/[£,\s]/g,'');if(!/^\d+(\.\d{1,2})?$/.test(t))throw Error('Enter an amount such as 45.00');return Math.round(Number(t)*100);};
-export const FILES={'passport-cover':'Passport cover','passport-page':'Passport photo page','right-to-work':'Right to work document','licence-front':'Licence front','licence-back':'Licence back','selfie':'Selfie','dvla-check':'DVLA check result','proof-of-address':'Proof of address','toxicology':'Toxicology result','background':'Background check','induction':'Induction record','deduction-evidence':'Deduction evidence','other':'Other document'};
+export const FILES={'passport-cover':'Passport cover','passport-page':'Passport photo page','right-to-work':'Right to work document','licence-front':'Licence front','licence-back':'Licence back','selfie':'Selfie','dvla-check':'DVLA check result','proof-of-address':'Proof of address','toxicology':'Toxicology result','background':'Background check','induction':'Induction record','deduction-evidence':'Deduction evidence','incident':'Incident photo','other':'Other document'};
 export const pill=(text,tone='grey')=>h('span',{class:'p-pill '+tone},text);
 export const sha256=async blob=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))].map(b=>b.toString(16).padStart(2,'0')).join('');
 let count=0;
@@ -26,7 +26,7 @@ export function field(f){
  if(f.type==='select')input=h('select',{id,name:f.name,required:f.required},(f.options||[]).map(o=>{const [v,t]=Array.isArray(o)?o:[o,o];return h('option',{value:v,selected:String(v)===String(f.value??'')},t);}));
  else if(f.type==='textarea')input=h('textarea',{id,name:f.name,required:f.required,rows:3,maxLength:f.max||1000,value:f.value||''});
  else if(f.type==='checkbox')return h('label',{class:'p-check'},h('input',{type:'checkbox',name:f.name,checked:Boolean(f.value),required:f.required}),h('span',{},f.label));
- else input=h('input',{id,name:f.name,type:f.type||'text',required:f.required,value:f.type==='file'?null:f.value??'',accept:f.accept,inputMode:f.inputMode||'',autocomplete:f.autocomplete||'off',maxLength:f.type==='file'||f.type==='date'?null:f.max||200});
+ else input=h('input',{id,name:f.name,type:f.type||'text',required:f.required,value:f.type==='file'?null:f.value??'',accept:f.accept,inputMode:f.inputMode||'',autocomplete:f.autocomplete||'off',maxLength:['file','date','datetime-local'].includes(f.type)?null:f.max||200});
  return h('label',{class:'p-field'+(f.wide||f.type==='textarea'?' wide':''),for:id},h('span',{},f.label+(f.required?' *':'')),input,f.hint&&h('small',{},f.hint));
 }
 export function readForm(form){const out={};for(const c of form.elements){if(!c.name)continue;out[c.name]=c.type==='checkbox'?c.checked:c.type==='file'?c.files[0]:c.value.trim();}return out;}

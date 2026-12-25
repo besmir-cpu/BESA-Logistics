@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {calculateWeek,weekDays,sundayOf,dayRate} from './engine.mjs';
+import {rulesFrom,RULES,calculateWeek,weekDays,sundayOf,dayRate} from './engine.mjs';
 import {parseTable,readServiceDetails,readEntries,readPence,readDate,toCsv} from './import.mjs';
 const W='2026-12-13',D=weekDays(W);
 const work=(driver,n,extra={})=>D.slice(0,n).map(date=>({driver,date,routes:['R'+date],...extra}));
@@ -71,4 +71,13 @@ test('entries read back from their own export without loss',()=>{
  assert.equal(e.type,'damage');assert.equal(e.amount,20338);assert.equal(e.reason,'Mirror, left');
  assert.ok(Number.isNaN(readPence('1.005')));assert.ok(Number.isNaN(readPence('-5')));assert.equal(readPence('£1,068.90'),106890);
  assert.equal(readDate(46369),'2026-12-13');assert.equal(readDate('31/02/2026'),'');
+});
+
+test('dated rates from the database give the built-in rules, and gaps stop the week',()=>{
+ const R=(kind,pence,valid_from='2000-01-01',valid_to=null)=>({kind,pence,valid_from,valid_to});
+ const all=[R('day',13770),R('day',14040,'2027-01-03'),R('ridealong',11700),R('app-training',7500),R('contract-hour',1530,'2000-01-01','2027-01-02'),R('minimum-wage',1271,'2026-04-01','2027-03-31'),R('damage-cap',5000)];
+ const {dayRate:a,...x}=rulesFrom(all,W),{dayRate:b,...y}=RULES;assert.deepEqual(a,b);assert.deepEqual(x,y);
+ assert.throws(()=>rulesFrom(all.filter(r=>r.kind!=='damage-cap'),W),/damage limit/);
+ assert.throws(()=>calculateWeek({weekStart:'2027-04-04',days:[],rules:rulesFrom(all,'2027-04-04')}),/minimum wage/i);
+ assert.equal(rulesFrom([...all,R('ridealong',12000,'2027-02-07')],'2027-02-07').ridealong,12000);assert.equal(rulesFrom([...all,R('ridealong',12000,'2027-02-07')],W).ridealong,11700);
 });

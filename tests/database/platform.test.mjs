@@ -74,7 +74,7 @@ test('driver platform on a real database',{skip:!url},async t=>{
   await no(create(lines(2,4663),22878),/minimum wage/);await no(create(lines(5,5001)),/weekly limit/);await no(create([{kind:'income',description:'x',quantity:1,rate:-5}]),/amounts/);
   await no(office('invoices.create',{week_start:W,invoices:[{driver_id:A.driver,minimum:0,lines:lines(3)},{driver_id:B.driver,minimum:0,lines:lines(1,100)}]}),/not an approved/);assert.equal((await office('invoices',{week_start:W})).length,0);
   await create(lines(2,4662),22878);await no(create(lines(2)),/already has/);
-  const [i]=await office('invoices',{week_start:W});id=i.id;assert.equal(i.payable,22878);assert.equal(i.vat,0);
+  const [i]=await office('invoices',{week_start:W});id=i.id;assert.equal(i.admin_fee,1500);assert.equal(i.payable,21378);assert.equal(i.vat,0);
   assert.equal((await portal(A.user,'home')).invoices.length,0);await no(portal(A.user,'invoice',{id}),/not found/);await no(office('invoices.publish',{ids:[id]}),/Approve/);
   await office('invoices.approve',{ids:[id]});await no(db.query('update besa_invoices set payable=payable+1,income=income+1 where id=$1',[id]),/cannot be changed/);await no(db.query('delete from besa_invoices where id=$1',[id]),/never deleted/);await no(db.query('update besa_invoice_lines set total=1'),/cannot be changed/);
   await office('invoices.publish',{ids:[id]});const seen=await portal(A.user,'invoice',{id});assert.equal(seen.number,'BLL-000001');assert.equal(seen.lines[1].remaining,2338);assert.equal(seen.supplier.address,'1 Test Road, Maidstone, ME1 1AA, United Kingdom');
@@ -82,7 +82,7 @@ test('driver platform on a real database',{skip:!url},async t=>{
  });
  await t.test('questions, bank file and payments',async()=>{
   await portal(A.user,'invoice.query',{id,message:'Why was this taken?'});const [q]=await office('queries');await office('query.reply',{id:q.id,reply:'See the photo'});assert.equal((await portal(A.user,'invoice',{id})).queries[0].reply,'See the photo');
-  const [row]=await office('invoices.bankfile',{week_start:W});assert.deepEqual([row.sort_code,row.amount,row.reference],['123456',22878,'BLL-000001']);
+  const [row]=await office('invoices.bankfile',{week_start:W});assert.deepEqual([row.sort_code,row.amount,row.reference],['123456',21378,'BLL-000001']);
   await no(office('invoices.paid',{ids:[id],amount:99999,paid_on:'2026-12-22'}),/balance/);await office('invoices.paid',{ids:[id],amount:10000,paid_on:'2026-12-22'});await no(office('invoice.void',{id,reason:'late'}),/paid/);await office('invoices.paid',{ids:[id],paid_on:'2026-12-22'});
   assert.equal((await portal(A.user,'invoice',{id})).status,'Paid');await no(db.query('delete from besa_payments'),/permanent/);await no(db.query('update besa_driver_events set event=$1',['x']),/permanent/);
  });
@@ -94,7 +94,7 @@ test('driver platform on a real database',{skip:!url},async t=>{
  await t.test('VAT needs a verified number and a current self-billing agreement',async()=>{
   await portal(A.user,'tax.save',{vat_number:'GB123456789'});let [i]=(await office('invoices',{week_start:'2026-12-20'})).filter(x=>x.status==='Draft');await office('invoice.void',{id:i.id,reason:'VAT added'});
   await office('company.save',{name:'BESA LOGISTICS LTD',address:'x',vat_number:'111111111'});await office('vat.decide',{driver_id:A.driver,status:'Verified'});await create(lines(2),0,A.driver,'2026-12-20');[i]=(await office('invoices',{week_start:'2026-12-20'})).filter(x=>x.status==='Draft');
-  assert.equal(i.vat,5508);assert.equal(i.payable,33048);await no(office('invoices.approve',{ids:[i.id]}),/self-billing/);
+  assert.equal(i.vat,5508);assert.equal(i.payable,31548);await no(office('invoices.approve',{ids:[i.id]}),/self-billing/);
   await portal(A.user,'agreement.sign',{id:billing,name:'Synthetic Driver',sha256:sha,agreed:true});await office('invoices.approve',{ids:[i.id]});
   await portal(A.user,'tax.save',{vat_number:'987654321'});assert.equal((await portal(A.user,'home')).progress.find(p=>p.key==='agreements').state,'todo');
  });

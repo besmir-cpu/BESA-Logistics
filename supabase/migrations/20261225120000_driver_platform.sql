@@ -1,11 +1,12 @@
--- NOT APPLIED. Needs owner approval. Adds tables; existing records are not rewritten.
+-- Adds tables only. Existing records are not rewritten.
 -- Browsers have no direct table access. Everything goes through two entry points:
 -- public.besa_office (administrators, two-step) and public.besa_portal (one driver, own records).
 -- Money is whole pence. Tables stay in "public" so the existing daily backup includes them.
 begin;
 create table public.besa_company(
  id boolean primary key default true check(id),name text not null,address text not null,vat_number text not null default '',
- company_number text not null default '',email text not null default '',prefix text not null check(prefix ~ '^[A-Z]{2,6}$'),next_document bigint not null default 1
+ company_number text not null default '',email text not null default '',prefix text not null check(prefix ~ '^[A-Z]{2,6}$'),next_document bigint not null default 1,
+ next_test bigint not null default 1,van_check_url text not null default 'https://checks.besalogistics.co.uk/' check(van_check_url='' or van_check_url ~ '^https://')
 );
 insert into public.besa_company(name,address,company_number,email,prefix)
 values('BESA LOGISTICS LTD','203 Kilburn High Road, London, NW6 7HY','14938271','info@besalogistics.org','BLL');
@@ -22,6 +23,7 @@ create table public.besa_driver_profiles(
  date_of_birth date,nationality text,whatsapp text,
  kin_name text,kin_relationship text,kin_phone text,kin_email text,kin_address text,
  training_location text,training_address text,training_at timestamptz,
+ is_test boolean not null default false,admin_fee_exempt boolean not null default false,
  submitted_at timestamptz,approved_at timestamptz,approved_by uuid,offboarded_at timestamptz,offboard_reason text,
  updated_at timestamptz not null default now()
 );
@@ -43,7 +45,7 @@ create table public.besa_driver_finance(
 );
 create table public.besa_driver_files(
  id uuid primary key default gen_random_uuid(),driver_id uuid not null references public.besa_drivers(id),
- kind text not null check(kind in('passport-cover','passport-page','right-to-work','licence-front','licence-back','selfie','dvla-check','proof-of-address','toxicology','background','induction','deduction-evidence','other')),
+ kind text not null check(kind in('passport-cover','passport-page','right-to-work','licence-front','licence-back','selfie','dvla-check','proof-of-address','toxicology','background','induction','deduction-evidence','incident','other')),
  name text not null check(length(name) between 1 and 140),path text not null unique,uploaded_by uuid not null,by_driver boolean not null,
  uploaded_at timestamptz not null default now()
 );
@@ -79,10 +81,10 @@ create index besa_deductions_driver_idx on public.besa_deductions(driver_id,stat
 create table public.besa_invoices(
  id uuid primary key default gen_random_uuid(),number text unique,driver_id uuid not null references public.besa_drivers(id),
  week_start date not null check(extract(dow from week_start)=0),status text not null default 'Draft' check(status in('Draft','Approved','Published','Part paid','Paid','Void')),
- income integer not null check(income>=0),vat integer not null default 0 check(vat>=0),deducted integer not null default 0 check(deducted>=0),payable integer not null check(payable>=0),
+ income integer not null check(income>=0),vat integer not null default 0 check(vat>=0),deducted integer not null default 0 check(deducted>=0),admin_fee integer not null default 0 check(admin_fee>=0),payable integer not null check(payable>=0),
  minimum integer not null default 0 check(minimum>=0),supplier jsonb,customer jsonb,created_by uuid not null,created_at timestamptz not null default now(),
  approved_by uuid,approved_at timestamptz,published_at timestamptz,first_viewed_at timestamptz,voided_at timestamptz,void_reason text,
- check(payable=income+vat-deducted)
+ check(payable=income+vat-deducted-admin_fee)
 );
 create unique index besa_invoice_one_live on public.besa_invoices(driver_id,week_start) where status<>'Void';
 create index besa_invoices_week_idx on public.besa_invoices(week_start,status);
@@ -113,8 +115,17 @@ create table public.besa_driver_events(
  id bigint generated always as identity primary key,driver_id uuid references public.besa_drivers(id),actor uuid,event text not null,detail text not null default '',at timestamptz not null default now()
 );
 create index besa_driver_events_idx on public.besa_driver_events(driver_id,at desc);
+-- Rates by date. A past rate is never edited, so an old week always calculates the same.
+create table public.besa_rates(
+ id bigint generated always as identity primary key,kind text not null check(kind in('day','ridealong','app-training','contract-hour','minimum-wage','admin-fee','damage-cap')),
+ pence integer not null check(pence between 0 and 1000000),valid_from date not null,valid_to date check(valid_to is null or valid_to>=valid_from),created_by uuid,created_at timestamptz not null default now(),unique(kind,valid_from)
+);
+insert into public.besa_rates(kind,pence,valid_from,valid_to) values('day',13770,'2000-01-01',null),('day',14040,'2027-01-03',null),('ridealong',11700,'2000-01-01',null),('app-training',7500,'2000-01-01',null),
+ ('contract-hour',1530,'2000-01-01','2027-01-02'),('minimum-wage',1271,'2026-04-01','2027-03-31'),('admin-fee',1500,'2000-01-01',null),('damage-cap',5000,'2000-01-01',null);
+-- What each office user may do here. No row means Owner, so current administrators keep full access.
+create table public.besa_staff_roles(user_id uuid primary key references auth.users(id),role text not null check(role in('Owner','Payroll','Onboarding','Operations')),set_by uuid not null,set_at timestamptz not null default now());
 do $$ declare t text;begin
- foreach t in array array['besa_company','besa_driver_accounts','besa_driver_profiles','besa_driver_addresses','besa_driver_finance','besa_driver_files','besa_driver_checks','besa_agreements','besa_agreement_signatures','besa_deductions','besa_invoices','besa_invoice_lines','besa_payments','besa_queries','besa_driver_notes','besa_driver_events'] loop
+ foreach t in array array['besa_rates','besa_staff_roles','besa_company','besa_driver_accounts','besa_driver_profiles','besa_driver_addresses','besa_driver_finance','besa_driver_files','besa_driver_checks','besa_agreements','besa_agreement_signatures','besa_deductions','besa_invoices','besa_invoice_lines','besa_payments','besa_queries','besa_driver_notes','besa_driver_events'] loop
   execute format('alter table public.%I enable row level security',t);
   execute format('revoke all on public.%I from public,anon,authenticated',t);
  end loop;
@@ -124,7 +135,7 @@ revoke all on sequence public.besa_driver_reference_seq,public.besa_deduction_se
 -- Approved figures are frozen. Correct a mistake by voiding and issuing again.
 create function private.besa_freeze_invoice() returns trigger language plpgsql set search_path='' as $$ begin
  if tg_op='DELETE' then raise exception 'Invoices are never deleted' using errcode='42501';end if;
- if old.status<>'Draft' and (new.income,new.vat,new.deducted,new.payable,new.minimum,new.driver_id,new.week_start,new.number,new.supplier,new.customer) is distinct from (old.income,old.vat,old.deducted,old.payable,old.minimum,old.driver_id,old.week_start,old.number,old.supplier,old.customer)
+ if old.status<>'Draft' and (new.income,new.vat,new.deducted,new.admin_fee,new.payable,new.minimum,new.driver_id,new.week_start,new.number,new.supplier,new.customer) is distinct from (old.income,old.vat,old.deducted,old.admin_fee,old.payable,old.minimum,old.driver_id,old.week_start,old.number,old.supplier,old.customer)
  then raise exception 'Approved invoices cannot be changed' using errcode='42501';end if;
  return new;end $$;
 create trigger besa_freeze_invoice before update or delete on public.besa_invoices for each row execute function private.besa_freeze_invoice();
@@ -148,6 +159,12 @@ create function private.besa_actor(p uuid) returns text language sql stable set 
 create function private.besa_deduction_taken(p uuid) returns integer language sql stable set search_path='' as $$
  select coalesce(sum(l.total),0)::integer from public.besa_invoice_lines l join public.besa_invoices i on i.id=l.invoice_id where l.deduction_id=p and i.status<>'Void' $$;
 
+create function private.besa_rate(p_kind text,p_on date) returns integer language sql stable set search_path='' as $$
+ select pence from public.besa_rates where kind=p_kind and valid_from<=p_on and (valid_to is null or valid_to>=p_on) order by valid_from desc limit 1 $$;
+create function private.besa_role() returns text language sql stable security definer set search_path='' as $$ select coalesce((select role from public.besa_staff_roles where user_id=(select auth.uid())),'Owner') $$;
+create function private.besa_allow(p_area text) returns void language plpgsql stable set search_path='' as $$ begin
+ if private.besa_role() not in('Owner',p_area) then raise exception 'Your role does not allow this. Ask an owner.' using errcode='P0001';end if;end $$;
+
 -- What a driver still has to do, and what the office still has to approve.
 create function private.besa_progress(p uuid) returns jsonb language plpgsql stable set search_path='' as $$
 declare pr public.besa_driver_profiles;fi public.besa_driver_finance;d public.besa_drivers;steps jsonb:='[]';today date:=(now() at time zone 'Europe/London')::date;rtw public.besa_driver_checks;lic public.besa_driver_checks;missing integer;f text[];
@@ -166,7 +183,7 @@ begin
   jsonb_build_object('key','agreements','label','Agreements','state',case when missing=0 and exists(select 1 from public.besa_agreements where published_at is not null and archived_at is null and required) then 'done' else 'todo' end,'missing',missing));
 end $$;
 create function private.besa_invoice_json(p uuid) returns jsonb language sql stable set search_path='' as $$
- select to_jsonb(i)-'created_by'-'approved_by'||jsonb_build_object('driver',concat_ws(' ',d.first_name,d.last_name),'lines',(select coalesce(jsonb_agg(jsonb_build_object('kind',l.kind,'description',l.description,'quantity',l.quantity,'rate',l.rate,'total',l.total,'deduction_id',l.deduction_id,
+ select to_jsonb(i)-'created_by'-'approved_by'||jsonb_build_object('test',coalesce((select is_test from public.besa_driver_profiles where driver_id=i.driver_id),false),'driver',concat_ws(' ',d.first_name,d.last_name),'lines',(select coalesce(jsonb_agg(jsonb_build_object('kind',l.kind,'description',l.description,'quantity',l.quantity,'rate',l.rate,'total',l.total,'deduction_id',l.deduction_id,
    'reference',x.reference,'deduction_number',x.number,'evidence_id',x.evidence_id,'remaining',case when x.id is null then null else greatest(0,x.amount-private.besa_deduction_taken(x.id)) end) order by l.position),'[]') from public.besa_invoice_lines l left join public.besa_deductions x on x.id=l.deduction_id where l.invoice_id=i.id),
   'payments',(select coalesce(jsonb_agg(jsonb_build_object('amount',amount,'paid_on',paid_on,'reference',reference) order by paid_on),'[]') from public.besa_payments where invoice_id=i.id),
   'paid',(select coalesce(sum(amount),0) from public.besa_payments where invoice_id=i.id),
@@ -188,18 +205,39 @@ declare i public.besa_invoices;f public.besa_driver_finance;out text[]:='{}';tod
 
 create function private.besa_office(p_action text,a jsonb) returns jsonb language plpgsql security definer set search_path='' as $$
 declare me uuid:=auth.uid();d uuid;v jsonb;r record;x record;inv public.besa_invoices;ded public.besa_deductions;fin public.besa_driver_finance;prof public.besa_driver_profiles;today date:=(now() at time zone 'Europe/London')::date;
- n integer;pos integer;tot integer;inc integer;dedt integer;vat integer;left_amt integer;txt text;problems text[];newid uuid;results jsonb:='[]';
+ n integer;pos integer;tot integer;inc integer;dedt integer;vat integer;fee integer;left_amt integer;txt text;problems text[];newid uuid;results jsonb:='[]';
 begin
  if not private.besa_is_admin() then raise exception 'Administrator verification required' using errcode='42501';end if;
  if a ? 'driver_id' then d:=(a->>'driver_id')::uuid;perform private.besa_need(exists(select 1 from public.besa_drivers where id=d),'Driver not found');end if;
+ if p_action in('company.save','rate.add','staff','staff.role') then perform private.besa_allow('Owner');
+ elsif p_action like 'invoice%' or p_action in('bank.decide','vat.decide','driver.unlock','deduction.decide','deduction.close') then perform private.besa_allow('Payroll');
+ elsif p_action in('driver.start','driver.test','driver.save','check.decide','driver.activate','driver.offboard') or p_action like 'agreement.%' then perform private.besa_allow('Onboarding');end if;
  case p_action
+ when 'me' then return jsonb_build_object('role',private.besa_role());
+ when 'staff' then return (select coalesce(jsonb_agg(jsonb_build_object('user_id',q.user_id,'email',q.email,'role',coalesce(z.role,'Owner'),'me',q.user_id=me) order by q.email),'[]') from public.besa_admins q left join public.besa_staff_roles z on z.user_id=q.user_id);
+ when 'staff.role' then
+  perform pg_advisory_xact_lock(hashtextextended('besa-roles',0));perform private.besa_need(exists(select 1 from public.besa_admins where user_id=(a->>'user_id')::uuid),'Not an office user');
+  insert into public.besa_staff_roles(user_id,role,set_by) values((a->>'user_id')::uuid,a->>'role',me) on conflict(user_id) do update set role=excluded.role,set_by=me,set_at=now();
+  perform private.besa_need(exists(select 1 from public.besa_admins q left join public.besa_staff_roles z on z.user_id=q.user_id where coalesce(z.role,'Owner')='Owner'),'There must be at least one owner');
+  perform private.besa_event(null,'Role changed',(select email from public.besa_admins where user_id=(a->>'user_id')::uuid)||' to '||(a->>'role'));return '{"ok":true}';
+ when 'rates' then return (select jsonb_agg(jsonb_build_object('kind',kind,'pence',pence,'valid_from',valid_from,'valid_to',valid_to) order by kind,valid_from) from public.besa_rates);
+ when 'rate.add' then
+  perform private.besa_need((a->>'valid_from')::date>today,'A new rate must start in the future, so past weeks never change');
+  insert into public.besa_rates(kind,pence,valid_from,valid_to,created_by) values(a->>'kind',(a->>'pence')::integer,(a->>'valid_from')::date,nullif(a->>'valid_to','')::date,me) on conflict(kind,valid_from) do update set pence=excluded.pence,valid_to=excluded.valid_to,created_by=me,created_at=now();
+  perform private.besa_event(null,'Rate added',(a->>'kind')||' from '||(a->>'valid_from'));return '{"ok":true}';
+ when 'driver.test' then
+  txt:=lower(trim(coalesce(a->>'email','')));perform private.besa_need(txt ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$','Give an email address you can open');
+  perform private.besa_need(not exists(select 1 from public.besa_drivers where lower(email)=txt),'A driver already uses that email');
+  insert into public.besa_drivers(first_name,last_name,email,status) values('Test',left(trim(coalesce(nullif(a->>'name',''),'Driver')),60),txt,'Onboarding') returning id into newid;
+  insert into public.besa_driver_profiles(driver_id,is_test,reference_no,pay_name) select newid,true,'TEST'||nextval('public.besa_driver_reference_seq'),concat_ws(' ',b.first_name,b.last_name) from public.besa_drivers b where b.id=newid;
+  insert into public.besa_driver_finance(driver_id) values(newid);perform private.besa_event(newid,'Test driver created');return jsonb_build_object('id',newid);
  when 'dashboard' then
   return jsonb_build_object('stages',(select coalesce(jsonb_object_agg(stage,c),'{}') from(select stage,count(*)c from public.besa_driver_profiles group by stage)s),
    'expiring',(select coalesce(jsonb_agg(jsonb_build_object('driver_id',c.driver_id,'name',concat_ws(' ',b.first_name,b.last_name),'kind',c.kind,'expires_on',c.expires_on) order by c.expires_on),'[]') from public.besa_driver_checks c join public.besa_drivers b on b.id=c.driver_id join public.besa_driver_profiles p on p.driver_id=c.driver_id where c.status='Approved' and c.expires_on<=today+60 and p.stage='Active'),
    'bank_review',(select count(*) from public.besa_driver_finance where bank_pending is not null),'queries',(select count(*) from public.besa_queries where answered_at is null),
    'deductions_waiting',(select count(*) from public.besa_deductions where status='Awaiting approval'));
  when 'drivers' then
-  return (select coalesce(jsonb_agg(jsonb_build_object('id',b.id,'name',concat_ws(' ',b.first_name,b.last_name),'email',b.email,'phone',b.phone,'status',b.status,'stage',p.stage,'reference_no',p.reference_no,'pay_name',p.pay_name,'depot',p.depot,'role',p.role,'vat',f.vat_status='Verified','has_login',ac.user_id is not null and ac.disabled_at is null,'progress',case when p.driver_id is null then null else private.besa_progress(b.id) end) order by b.first_name,b.last_name),'[]')
+  return (select coalesce(jsonb_agg(jsonb_build_object('id',b.id,'name',concat_ws(' ',b.first_name,b.last_name),'email',b.email,'phone',b.phone,'status',b.status,'stage',p.stage,'reference_no',p.reference_no,'pay_name',p.pay_name,'test',coalesce(p.is_test,false),'depot',p.depot,'role',p.role,'vat',f.vat_status='Verified','has_login',ac.user_id is not null and ac.disabled_at is null,'progress',case when p.driver_id is null then null else private.besa_progress(b.id) end) order by b.first_name,b.last_name),'[]')
    from public.besa_drivers b left join public.besa_driver_profiles p on p.driver_id=b.id left join public.besa_driver_finance f on f.driver_id=b.id left join public.besa_driver_accounts ac on ac.driver_id=b.id where b.status<>'Archived');
  when 'driver.start' then
   insert into public.besa_driver_profiles(driver_id,reference_no,pay_name) select b.id,(select prefix from public.besa_company)||nextval('public.besa_driver_reference_seq'),concat_ws(' ',b.first_name,b.last_name) from public.besa_drivers b where b.id=d on conflict do nothing;
@@ -220,7 +258,7 @@ begin
  when 'driver.save' then
   v:=a->'fields';
   update public.besa_driver_profiles set pay_name=coalesce(nullif(trim(v->>'pay_name'),''),pay_name),role=coalesce(nullif(v->>'role',''),role),work_type=coalesce(nullif(v->>'work_type',''),work_type),depot=coalesce(nullif(v->>'depot',''),depot),
-   transporter_id=case when v?'transporter_id' then nullif(v->>'transporter_id','') else transporter_id end,exclude_from_capacity=coalesce((v->>'exclude_from_capacity')::boolean,exclude_from_capacity),
+   transporter_id=case when v?'transporter_id' then nullif(v->>'transporter_id','') else transporter_id end,exclude_from_capacity=coalesce((v->>'exclude_from_capacity')::boolean,exclude_from_capacity),admin_fee_exempt=coalesce((v->>'admin_fee_exempt')::boolean,admin_fee_exempt),
    training_location=case when v?'training_location' then v->>'training_location' else training_location end,training_address=case when v?'training_address' then v->>'training_address' else training_address end,
    training_at=case when v?'training_at' then nullif(v->>'training_at','')::timestamp at time zone 'Europe/London' else training_at end,updated_at=now() where driver_id=d;
   perform private.besa_need(found,'Start onboarding for this driver first');perform private.besa_event(d,'Operational details updated');return '{"ok":true}';
@@ -266,7 +304,7 @@ begin
   perform private.besa_need((a->>'path') like d::text||'/%' and exists(select 1 from storage.objects where bucket_id='besa-driver-private-evidence' and name=a->>'path'),'The upload did not finish');
   insert into public.besa_driver_files(driver_id,kind,name,path,uploaded_by,by_driver) values(d,a->>'kind',left(a->>'name',140),a->>'path',me,false) returning id into newid;perform private.besa_event(d,'File added',a->>'kind');return jsonb_build_object('id',newid);
  when 'file.open' then
-  select * into r from public.besa_driver_files where id=(a->>'id')::uuid;perform private.besa_need(found,'File not found');perform private.besa_event(r.driver_id,'File opened',r.kind);return jsonb_build_object('path',r.path,'name',r.name);
+  select * into r from public.besa_driver_files where id=(a->>'id')::uuid;perform private.besa_need(found,'File not found');if r.kind not in('deduction-evidence','incident') then perform private.besa_allow('Onboarding');end if;perform private.besa_event(r.driver_id,'File opened',r.kind);return jsonb_build_object('path',r.path,'name',r.name);
  when 'agreements' then
   return (select coalesce(jsonb_agg(to_jsonb(g)-'created_by'||jsonb_build_object('signed',(select count(distinct driver_id) from public.besa_agreement_signatures where agreement_id=g.id)) order by g.title,g.version desc),'[]') from public.besa_agreements g);
  when 'agreement.add' then
@@ -307,7 +345,9 @@ begin
    end loop;
    perform private.besa_need(inc>0,txt||' has no income');perform private.besa_need(inc-dedt>=least(inc,greatest(0,(v->>'minimum')::integer)),txt||': deductions would take pay under the minimum wage');
    vat:=case when fin.vat_status='Verified' then round(inc*0.20) else 0 end;
-   insert into public.besa_invoices(driver_id,week_start,income,vat,deducted,payable,minimum,created_by) values(d,(a->>'week_start')::date,inc,vat,dedt,inc+vat-dedt,(v->>'minimum')::integer,me) returning id into newid;
+   -- The fee is added here, never sent by the browser, and cannot take pay below zero.
+   fee:=case when (select admin_fee_exempt from public.besa_driver_profiles where driver_id=d) then 0 else least(inc-dedt,coalesce(private.besa_rate('admin-fee',(a->>'week_start')::date),0)) end;
+   insert into public.besa_invoices(driver_id,week_start,income,vat,deducted,admin_fee,payable,minimum,created_by) values(d,(a->>'week_start')::date,inc,vat,dedt,fee,inc+vat-dedt-fee,(v->>'minimum')::integer,me) returning id into newid;
    for r in select * from jsonb_to_recordset(v->'lines') as l(kind text,description text,quantity numeric,rate integer,deduction_id uuid) loop
     pos:=pos+1;tot:=round(r.quantity*r.rate);
     if r.kind='deduction' then
@@ -322,7 +362,8 @@ begin
  when 'invoices.approve' then
   for r in select i.*,concat_ws(' ',b.first_name,b.last_name) nm,b.first_name,b.last_name from public.besa_invoices i join public.besa_drivers b on b.id=i.driver_id where i.id in(select value::uuid from jsonb_array_elements_text(a->'ids')) order by b.first_name,b.last_name for update of i loop
    perform private.besa_need(r.status='Draft',r.nm||' is not a draft');problems:=private.besa_invoice_problems(r.id);perform private.besa_need(cardinality(problems)=0,r.nm||': '||array_to_string(problems,'; '));
-   update public.besa_company set next_document=next_document+1 returning next_document-1 as next_document_1,prefix,name,address,vat_number,company_number into x;
+   if (select is_test from public.besa_driver_profiles where driver_id=r.driver_id) then update public.besa_company set next_test=next_test+1 where id returning next_test-1 as next_document_1,'TEST' as prefix,name,address,vat_number,company_number into x;
+   else update public.besa_company set next_document=next_document+1 where id returning next_document-1 as next_document_1,prefix,name,address,vat_number,company_number into x;end if;
    select f.vat_number into txt from public.besa_driver_finance f where f.driver_id=r.driver_id;
    update public.besa_invoices set status='Approved',number=x.prefix||'-'||lpad(x.next_document_1::text,6,'0'),approved_by=me,approved_at=now(),customer=jsonb_build_object('name',x.name,'address',x.address,'vat_number',x.vat_number,'company_number',x.company_number),
     supplier=jsonb_build_object('name',r.nm,'reference',(select reference_no from public.besa_driver_profiles where driver_id=r.driver_id),'vat_number',case when r.vat>0 then txt end,'address',(select concat_ws(', ',line1,nullif(line2,''),city,postcode,country) from public.besa_driver_addresses where driver_id=r.driver_id and to_date is null order by from_date desc limit 1)) where id=r.id;
@@ -336,9 +377,9 @@ begin
   update public.besa_invoices set status='Void',voided_at=now(),void_reason=a->>'reason' where id=inv.id;perform private.besa_event(inv.driver_id,'Payment document voided',concat_ws(': ',inv.number,a->>'reason'));return '{"ok":true}';
  when 'invoices.bankfile' then
   -- The export is recorded. It does not move money.
-  for r in select i.id,i.number,i.payable,i.driver_id,concat_ws(' ',b.first_name,b.last_name) nm,f.* from public.besa_invoices i join public.besa_drivers b on b.id=i.driver_id join public.besa_driver_finance f on f.driver_id=i.driver_id where i.week_start=(a->>'week_start')::date and i.status='Published' and i.payable>0 order by i.number loop
+  for r in select i.id,i.number,i.payable,i.driver_id,concat_ws(' ',b.first_name,b.last_name) nm,f.* from public.besa_invoices i join public.besa_drivers b on b.id=i.driver_id join public.besa_driver_finance f on f.driver_id=i.driver_id where i.week_start=(a->>'week_start')::date and i.status='Published' and i.payable>0 and not exists(select 1 from public.besa_driver_profiles where driver_id=i.driver_id and is_test) order by i.number loop
    perform private.besa_need(r.bank_approved_at is not null and r.bank_pending is null,r.nm||': bank details need approval');results:=results||jsonb_build_object('name',r.bank_holder,'sort_code',r.sort_code,'account_number',r.account_number,'amount',r.payable,'reference',r.number);perform private.besa_event(r.driver_id,'Included in bank file',r.number);
-  end loop;perform private.besa_need(jsonb_array_length(results)>0,'There is nothing published and unpaid for this week');return results;
+  end loop;perform private.besa_need(jsonb_array_length(results)>0,'There is nothing published and unpaid for this week. Test drivers are always left out of the bank file');return results;
  when 'invoices.paid' then
   for inv in select * from public.besa_invoices where id in(select value::uuid from jsonb_array_elements_text(a->'ids')) for update loop
    perform private.besa_need(inv.status in('Published','Part paid'),coalesce(inv.number,'A draft')||' is not ready to be marked paid');perform private.besa_need((a->>'paid_on')::date<=today,'The payment date is in the future');
@@ -348,8 +389,8 @@ begin
   end loop;return '{"ok":true}';
  when 'queries' then return (select coalesce(jsonb_agg(jsonb_build_object('id',q.id,'driver_id',q.driver_id,'driver',concat_ws(' ',b.first_name,b.last_name),'invoice_id',q.invoice_id,'number',i.number,'deduction',de.number,'message',q.message,'reply',q.reply,'created_at',q.created_at,'answered_at',q.answered_at) order by q.answered_at nulls first,q.created_at),'[]') from public.besa_queries q join public.besa_drivers b on b.id=q.driver_id left join public.besa_invoices i on i.id=q.invoice_id left join public.besa_deductions de on de.id=q.deduction_id);
  when 'query.reply' then perform private.besa_need(length(trim(coalesce(a->>'reply','')))>=2,'Write a reply');update public.besa_queries set reply=trim(a->>'reply'),answered_at=now(),answered_by=me where id=(a->>'id')::uuid returning driver_id into d;perform private.besa_need(found,'Question not found');perform private.besa_event(d,'Question answered');return '{"ok":true}';
- when 'company' then return (select to_jsonb(c)-'id' from public.besa_company c);
- when 'company.save' then update public.besa_company set name=trim(a->>'name'),address=trim(a->>'address'),vat_number=upper(replace(coalesce(a->>'vat_number',''),' ','')),company_number=trim(coalesce(a->>'company_number','')),email=trim(coalesce(a->>'email',''));perform private.besa_event(null,'Company details updated');return '{"ok":true}';
+ when 'company' then return (select to_jsonb(c)-'id'-'next_document'-'next_test' from public.besa_company c);
+ when 'company.save' then update public.besa_company set name=trim(a->>'name'),address=trim(a->>'address'),vat_number=upper(replace(coalesce(a->>'vat_number',''),' ','')),company_number=trim(coalesce(a->>'company_number','')),email=trim(coalesce(a->>'email','')),van_check_url=trim(coalesce(a->>'van_check_url',van_check_url)) where id;perform private.besa_event(null,'Company details updated');return '{"ok":true}';
  else raise exception 'Unknown request' using errcode='22023';end case;
 end $$;
 
@@ -382,7 +423,7 @@ begin
    update public.besa_driver_addresses set to_date=today where id=r.id;insert into public.besa_driver_addresses(driver_id,line1,line2,city,postcode,country,from_date) values(d,trim(a->>'line1'),left(trim(coalesce(a->>'line2','')),160),trim(a->>'city'),upper(trim(a->>'postcode')),left(coalesce(nullif(trim(a->>'country'),''),'United Kingdom'),80),today);end if;
   perform private.besa_event(d,'Personal details updated');return '{"ok":true}';
  when 'file.add' then
-  perform private.besa_need(a->>'kind' in('passport-cover','passport-page','right-to-work','licence-front','licence-back','selfie','proof-of-address','other'),'Choose a document type');
+  perform private.besa_need(a->>'kind' in('passport-cover','passport-page','right-to-work','licence-front','licence-back','selfie','proof-of-address','incident','other'),'Choose a document type');
   perform private.besa_need((a->>'path') like d::text||'/%' and exists(select 1 from storage.objects where bucket_id='besa-driver-private-evidence' and name=a->>'path'),'The upload did not finish');
   perform private.besa_need((select count(*) from public.besa_driver_files where driver_id=d and by_driver)<60,'Too many files. Contact the office');
   insert into public.besa_driver_files(driver_id,kind,name,path,uploaded_by,by_driver) values(d,a->>'kind',left(a->>'name',140),a->>'path',me,true);perform private.besa_event(d,'File uploaded',a->>'kind');return '{"ok":true}';
@@ -431,7 +472,7 @@ do $$ declare f text;begin foreach f in array array['besa_office(text,jsonb)','b
 create function public.besa_office(p_action text,p_args jsonb default '{}') returns jsonb language sql security invoker set search_path='' as $$ select private.besa_office(p_action,p_args) $$;
 create function public.besa_portal(p_action text,p_args jsonb default '{}') returns jsonb language sql security invoker set search_path='' as $$ select private.besa_portal(p_action,p_args) $$;
 revoke all on function public.besa_office(text,jsonb),public.besa_portal(text,jsonb) from public,anon;grant execute on function public.besa_office(text,jsonb),public.besa_portal(text,jsonb) to authenticated;
-revoke all on function private.besa_event(uuid,text,text),private.besa_need(boolean,text),private.besa_mask(text),private.besa_actor(uuid),private.besa_deduction_taken(uuid),private.besa_progress(uuid),private.besa_invoice_json(uuid),private.besa_invoice_problems(uuid),private.besa_freeze_invoice(),private.besa_freeze_line(),private.besa_append_only() from public,anon,authenticated;
+revoke all on function private.besa_rate(text,date),private.besa_role(),private.besa_allow(text),private.besa_event(uuid,text,text),private.besa_need(boolean,text),private.besa_mask(text),private.besa_actor(uuid),private.besa_deduction_taken(uuid),private.besa_progress(uuid),private.besa_invoice_json(uuid),private.besa_invoice_problems(uuid),private.besa_freeze_invoice(),private.besa_freeze_line(),private.besa_append_only() from public,anon,authenticated;
 -- Only the reviewed account function may link a sign-in to a driver.
 create function public.besa_link_driver_account(p_driver uuid,p_user uuid) returns void language plpgsql security invoker set search_path='' as $$ begin
  if exists(select 1 from public.besa_admins where user_id=p_user) then raise exception 'Office accounts cannot be driver accounts';end if;

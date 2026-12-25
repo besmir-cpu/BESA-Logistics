@@ -7,6 +7,17 @@ export const RULES={
  contractHour:1530,contractHourConfirmedTo:'2027-01-02',
  routeHours:9,ridealong:11700,appTraining:7500,damageWeeklyCap:5000
 };
+// Turns the dated rates kept in the database into the rules for one week.
+export function rulesFrom(rates,week){
+ const of=kind=>rates.filter(r=>r.kind===kind).sort((a,b)=>a.valid_from<b.valid_from?-1:1);
+ const at=kind=>{const r=of(kind).filter(x=>x.valid_from<=week&&(!x.valid_to||x.valid_to>=week)).at(-1);return r;};
+ const need=(kind,name)=>{const r=at(kind);if(!r)throw Error('No '+name+' is set for this week. Add it in Driver Records, Settings.');return r;};
+ const hour=at('contract-hour');
+ return {...RULES,dayRate:of('day').map(r=>[r.valid_from,r.pence]),
+  minimumWage:of('minimum-wage').map(r=>({from:r.valid_from,to:r.valid_to||'9999-12-31',pence:r.pence})),
+  contractHour:hour?.pence??RULES.contractHour,contractHourConfirmedTo:hour?hour.valid_to||'9999-12-31':'2000-01-01',
+  ridealong:need('ridealong','ridealong rate').pence,appTraining:need('app-training','app training rate').pence,damageWeeklyCap:need('damage-cap','weekly damage limit').pence};
+}
 export const ENTRY_TYPES={
  'office-day':'Office day','ridealong':'Ridealong','app-training':'App training','lead':'Lead pay per route day',
  'hourly':'Hourly day (hours)','extra':'Extra pay','performance':'Performance pay','deduction':'Route deduction','damage':'Van damage balance'
@@ -113,7 +124,7 @@ export function calculateWeek({weekStart,days,entries=[],ridealongRate,rules=RUL
   if(p.performance)items.push({kind:'pay',text:'Performance pay',pence:p.performance});
   let hourly=0,hours=0;
   for(const [date,h] of [...p.hourly].sort()){
-   if(date>rules.contractHourConfirmedTo)issue('stop','The hourly rate from 3 January 2027 has not been confirmed.',p.driver);
+   if(date>rules.contractHourConfirmedTo)issue('stop','No hourly rate is set for '+date+'.',p.driver);
    const value=Math.round(h*rules.contractHour);hourly+=value;hours+=h;items.push({kind:'pay',text:h+' hours on '+date+' at '+pounds(rules.contractHour),pence:value,quantity:h,rate:rules.contractHour});
   }
   items.push(...p.items);

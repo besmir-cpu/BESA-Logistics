@@ -5,7 +5,7 @@ import {requirePrivate} from '../scripts/require-private-repository.mjs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const answer=(body,ok=true)=>async()=>({ok,status:ok?200:500,json:async()=>body});
 const args={repository:'owner/repo',token:'synthetic'};
-test('backups run only when GitHub confirms the repository is private',async()=>{
+test('each backup run checks whether the repository is private',async()=>{
  await requirePrivate({...args,fetchImpl:answer({private:true})});
  for(const f of [answer({private:false}),answer({}),answer({private:true},false)])await assert.rejects(requirePrivate({...args,fetchImpl:f}));
  const flow=read('.github/workflows/foundations-backup.yml');

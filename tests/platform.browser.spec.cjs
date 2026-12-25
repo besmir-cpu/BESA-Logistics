@@ -7,8 +7,9 @@ const jpg=Buffer.from('/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAP///////////////////////
 const files=new Map();let db,line=Promise.resolve();
 // One database connection, so requests take turns.
 const inTurn=fn=>{const r=line.then(fn);line=r.catch(()=>{});return r;};
+test.describe.configure({mode:'serial'});
 test.skip(!process.env.BESA_TEST_DB,'needs a test database');
-test.beforeAll(async()=>{db=new Client({connectionString:process.env.BESA_TEST_DB});await db.connect();await db.query('insert into auth.users values($1,$2)',[USER,'jordan@example.test']);await db.query("update besa_drivers set first_name='Jordan',last_name='Example',email='jordan@example.test',phone='07000000001' where id=$1",[DRIVER]);});
+test.beforeAll(async()=>{db=new Client({connectionString:process.env.BESA_TEST_DB});await db.connect();await db.query('insert into auth.users values($1,$2) on conflict do nothing',[USER,'jordan@example.test']);await db.query("update besa_drivers set first_name='Jordan',last_name='Example',email='jordan@example.test',phone='07000000001' where id=$1",[DRIVER]);});
 test.afterAll(()=>db.end());
 const jwt=(sub,aal)=>[{alg:'none'},{sub,aal,role:'authenticated',exp:4102444800}].map(x=>Buffer.from(JSON.stringify(x)).toString('base64url')).join('.')+'.x';
 async function open(browser,who,aal,key,size){
@@ -21,7 +22,7 @@ async function open(browser,who,aal,key,size){
   const send=(json,status=200)=>route.fulfill({status,headers:cors,json}),claims=JSON.parse(Buffer.from((q.headers().authorization||'').split('.')[1]||'e30','base64url'));
   const asUser=(sql,args)=>inTurn(async()=>{await db.query('begin');try{await db.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify(claims)]);await db.query('set local role authenticated');const r=await db.query(sql,args);await db.query('commit');return r;}catch(e){await db.query('rollback');throw e;}});
   try{
-   const rpc=/\/rest\/v1\/rpc\/(besa_office|besa_portal)$/.exec(path);
+   const rpc=/\/rest\/v1\/rpc\/(besa_office|besa_portal|besa_operations|besa_driver_operations)$/.exec(path);
    if(rpc){const b=q.postDataJSON();return send((await asUser(`select public.${rpc[1]}($1,$2) r`,[b.p_action,b.p_args])).rows[0].r);}
    if(path.endsWith('/functions/v1/besa-driver-account')){await db.query('select besa_link_driver_account($1,$2)',[q.postDataJSON().driverId,USER]);return send({ok:true});}
    const sign=/\/storage\/v1\/object\/sign\/([^/]+)\/(.+)$/.exec(path);if(sign)return send({signedURL:'/object/sign/'+sign[1]+'/'+sign[2]+'?token=x'});
@@ -71,17 +72,36 @@ test('from invitation to paid, in the office and on the driver’s phone',async(
  await O.locator('#pay-documents').click();await expect(O.locator('#pay-message')).toContainText('Unknown Person');
  await O.locator('#pay-clear').click();await O.locator('#pay-service').setInputFiles(pick('s.csv','text/csv',Buffer.from(rows.replaceAll('Unknown Person','Jordan Example'))));await O.locator('#pay-register').click();await O.locator('#pay-documents').click();await expect(O.locator('#pay-message')).toContainText('1 drafts created');
  await O.goto(site+'office/records.html#payments');
- for(let n=0;n<60&&!(await O.getByText('13 Dec 2026 to').count());n++){await save(O,Date.now()<Date.parse('2026-12-20')?'Later →':'← Earlier');await O.waitForTimeout(80);}
+ await expect(O.getByRole('heading',{name:'Payments',exact:true})).toBeVisible();
+ for(let n=0;n<200&&!(await O.getByText('13 Dec 2026 to').count());n++){await save(O,Date.now()<Date.parse('2026-12-20')?'Later →':'← Earlier');await O.waitForTimeout(80);}
  await expect(O.getByRole('link',{name:'Jordan Example'})).toBeVisible();await D.goto(site+'portal/#pay');await expect(D.getByText('Your payments will show here each week.')).toBeVisible();
  await save(O,'1. Approve');await expect(O.locator('#p-alert')).toContainText('cannot see them yet');await save(O,'2. Publish to drivers');await expect(O.locator('#p-alert')).toContainText('Published');
- const [bank]=await Promise.all([O.waitForEvent('download'),save(O,'3. Download bank file')]);const text=require('node:fs').readFileSync(await bank.path(),'utf8');expect(text).toContain('"12345678","913.90","BLL-000001"');await o.shot('office-2-payments');
+ const [bank]=await Promise.all([O.waitForEvent('download'),save(O,'3. Download bank file')]);const text=require('node:fs').readFileSync(await bank.path(),'utf8');expect(text).toContain('"12345678","898.90","BLL-000001"');await o.shot('office-2-payments');
  // Driver sees it, asks, gets a reply, is paid
- await D.reload();await D.getByRole('link',{name:/Week 51/}).click();await expect(D.locator('.doc')).toContainText('£913.90');await expect(D.locator('.doc')).toContainText('£30.00 left to pay');await expect(D.locator('.doc')).toContainText('Payment statement');await expect(D.locator('.doc')).not.toContainText('SELF-BILLING');await d.shot('driver-5-payment');
+ await D.reload();await D.getByRole('link',{name:/Week 51/}).click();await expect(D.locator('.doc')).toContainText('£898.90');await expect(D.locator('.doc')).toContainText('£30.00 left to pay');await expect(D.locator('.doc')).toContainText('Payment statement');await expect(D.locator('.doc')).toContainText('Admin fee');await expect(D.locator('.doc')).not.toContainText('SELF-BILLING');await d.shot('driver-5-payment');
  await save(D,'Ask about this');await D.getByLabel('Your question *').fill('Can I see the damage photo?');await save(D,'Send');await expect(D.getByText('Waiting for a reply')).toBeVisible();
  await O.goto(site+'office/records.html#questions');await save(O,'Reply');await O.getByLabel('Your reply *').fill('Yes, press See photo on the deduction.');await save(O,'Send reply');await D.reload();await expect(D.getByText(/BESA: Yes, press/)).toBeVisible();
  await O.goto(site+'office/records.html#payments');await expect(O.getByRole('link',{name:'Jordan Example'})).toBeVisible();await save(O,'4. Mark as paid');await save(O,'Mark as paid');await expect(O.getByText('Paid',{exact:true}).last()).toBeVisible();await D.goto(site+'portal/#home');await expect(D.getByText('Paid',{exact:true})).toBeVisible();await d.shot('driver-6-home');
  for(const p of ['home','pay','documents','me','bank'])
  {await D.goto(site+'portal/#'+p);await D.waitForTimeout(150);expect(await D.evaluate(()=>document.documentElement.scrollWidth-innerWidth),p).toBeLessThanOrEqual(1);}
  await O.setViewportSize({width:390,height:844});for(const p of ['drivers','payments','deductions','agreements','driver/'+DRIVER]){await O.goto(site+'office/records.html#'+p);await O.waitForTimeout(250);expect(await O.evaluate(()=>document.documentElement.scrollWidth-innerWidth),p).toBeLessThanOrEqual(1);}
+ expect(o.errors).toEqual([]);expect(d.errors).toEqual([]);
+});
+
+test('incident, training, announcement, equipment, rates and a test driver',async({browser})=>{
+ test.setTimeout(120000);
+ const o=await open(browser,ADMIN,'aal2','sb-xyicnwfwsmbfcputqrbn-auth-token',{width:1400,height:950}),d=await open(browser,USER,'aal1','besa-driver',{width:390,height:844});
+ o.page.setDefaultTimeout(8000);d.page.setDefaultTimeout(8000);const O=o.page,D=d.page,save=(p,name)=>p.getByRole('button',{name,exact:true}).click(),box=O.locator('dialog[open]');
+ await O.goto(site+'office/records.html#announcements');await save(O,'New announcement');await box.getByLabel('Title *').fill('Icy roads');await box.getByLabel('Message *').fill('Leave more space today.');await box.getByLabel(/must confirm/).check();await save(O,'Publish now');await expect(O.getByRole('heading',{name:'Icy roads'})).toBeVisible();
+ await O.goto(site+'office/records.html#training');await save(O,'Add training');await box.getByLabel('Title *').fill('Safe parking');await box.getByLabel('What drivers must read *').fill('Always use the handbrake and take the key with you.');await box.getByLabel(/^Questions/).fill('What do you take with you?\n- Nothing\n- The parcels');await save(O,'Save as draft');await expect(box.locator('.p-status')).toContainText('right one');
+ await box.getByLabel(/^Questions/).fill('What do you take with you?\n- Nothing\n* The key');await save(O,'Save as draft');await save(O,'Publish');await expect(O.getByText('0 of 1 active drivers have passed.')).toBeVisible();await o.shot('office-3-training');
+ await O.goto(site+'office/records.html#equipment');await save(O,'Add item');await box.getByLabel(/Label/).fill('Phone 12');await save(O,'Add');await save(O,'Give to driver');await box.getByLabel('Driver *').selectOption({label:'Jordan Example'});await save(O,'Save');await expect(O.getByText('With driver',{exact:true})).toBeVisible();
+ await D.goto(site+'portal/');await expect(D.getByText('Icy roads')).toBeVisible();await expect(D.getByText('You have: Phone 12')).toBeVisible();await d.shot('driver-7-work');await save(D,'I have read this');await expect(D.getByText('Icy roads')).toBeHidden();
+ await D.getByRole('link',{name:'Safety training'}).click();await D.getByRole('link',{name:'Safe parking'}).click();await D.getByLabel('Nothing').check();await save(D,'Send answers');await expect(D.getByText(/Not this time/)).toBeVisible();await D.getByLabel('The key').check();await d.shot('driver-8-training');await save(D,'Send answers');await expect(D.getByText('You passed with 100%.')).toBeVisible();
+ await D.goto(site+'portal/#incident');await D.getByLabel('What kind?').selectOption('Van damage');await D.getByLabel('When did it happen? *').fill('2026-12-16T14:30');await D.getByLabel('Van registration').fill('EX12 AMP');await D.getByLabel('Where? *').fill('High Street, Maidstone');await D.getByLabel('What happened? *').fill('Scraped the rear corner on a bollard');await D.getByLabel('Photo 1').setInputFiles(pick('a.jpg','image/jpeg',jpg));await d.shot('driver-9-incident');await save(D,'Send report');await expect(D.locator('.p-status')).toContainText('INC1001');
+ await O.goto(site+'office/records.html#incidents');await expect(O.getByText('INC1001')).toBeVisible();await o.shot('office-4-incidents');await save(O,'Deduct');await box.getByLabel('Total amount (£) *').fill('70');await save(O,'Create for approval');await expect(O.locator('#p-alert')).toContainText('created');await expect(O.getByText('Under review')).toBeVisible();
+ await O.goto(site+'office/records.html#settings');await save(O,'Add a rate');await box.getByLabel('Amount (£) *').fill('20');await box.getByLabel(/Starts on/).fill('2026-01-04');await save(O,'Add');await expect(box.locator('.p-status')).toContainText('future');await box.getByLabel('Rate').selectOption('admin-fee');await box.getByLabel(/Starts on/).fill('2099-01-04');await save(O,'Add');await expect(O.getByText('Upcoming')).not.toHaveCount(0);await expect(O.getByText('admin@example.test')).toBeVisible();await o.shot('office-5-settings');
+ await O.goto(site+'office/records.html#reports');await O.setViewportSize({width:390,height:844});for(const p of ['reports','incidents','training','announcements','equipment','settings']){await O.goto(site+'office/records.html#'+p);await O.waitForTimeout(250);expect(await O.evaluate(()=>document.documentElement.scrollWidth-innerWidth),p).toBeLessThanOrEqual(1);}
+ for(const p of ['home','incident','training','news']){await D.goto(site+'portal/#'+p);await D.waitForTimeout(200);expect(await D.evaluate(()=>document.documentElement.scrollWidth-innerWidth),p).toBeLessThanOrEqual(1);}
  expect(o.errors).toEqual([]);expect(d.errors).toEqual([]);
 });

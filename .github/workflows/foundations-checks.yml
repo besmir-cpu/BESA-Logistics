@@ -39,7 +39,9 @@ jobs:
         run: |
           bash tests/database/prepare.sh
           psql "$BESA_TEST_DB" -c 'create database browser_test template postgres'
+          psql "$BESA_TEST_DB" -c 'create database operations_test template postgres'
           node --test tests/database/platform.test.mjs
+          BESA_TEST_DB=postgres://postgres@127.0.0.1:5544/operations_test node --test tests/database/operations.test.mjs
       - run: npx playwright install --with-deps chromium
       - name: Serve the actual production package with its security headers
         run: |

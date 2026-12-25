@@ -1,12 +1,14 @@
 import {office} from '../platform/api.mjs';
-import {calculateWeek,toDocuments,sundayOf,isDate,weekDays,pounds,ENTRY_TYPES} from './engine.mjs';
+import {rulesFrom,RULES,calculateWeek,toDocuments,sundayOf,isDate,weekDays,pounds,ENTRY_TYPES} from './engine.mjs';
 import {parseTable,detectColumns,readServiceDetails,readEntries,readPence,toCsv,cellText,REQUIRED,ENTRY_HEADINGS} from './import.mjs';
 import {changed,contextChanged} from '../operations/draft-state.mjs';
 import {loadExcelJS} from '../operations/lazy-excel.mjs';
 const $=id=>document.getElementById(id),MAX=15*1024*1024;
 const blank=()=>({days:[],stats:null,warnings:[],entries:[],ridealong:'117.00',serviceName:'',entryNames:[]});
 const state={week:'',weeks:new Map(),result:null,pending:null};
-const current=()=>{if(!state.weeks.has(state.week))state.weeks.set(state.week,blank());return state.weeks.get(state.week);};
+let rates=null;
+const rules=()=>rates?rulesFrom(rates,state.week):RULES;
+const current=()=>{if(!state.weeks.has(state.week))state.weeks.set(state.week,{...blank(),ridealong:money(rates?.filter(r=>r.kind==='ridealong'&&r.valid_from<=state.week).sort((a,b)=>a.valid_from<b.valid_from?-1:1).at(-1)?.pence??RULES.ridealong)});return state.weeks.get(state.week);};
 const identity=()=>({workspace:'payroll',key:state.week});
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const money=pence=>(pence/100).toFixed(2);
@@ -66,7 +68,7 @@ function refresh(){
  if(!w.days.length)return;
  const rate=readPence(w.ridealong);
  if(!Number.isSafeInteger(rate)||rate<=0){say('Enter a valid ridealong rate.',true);return;}
- try{state.result=calculateWeek({weekStart:state.week,days:w.days,entries:w.entries,ridealongRate:rate});}
+ try{state.result=calculateWeek({weekStart:state.week,days:w.days,entries:w.entries,ridealongRate:rate,rules:rules()});}
  catch(e){say(e.message,true);return;}
  for(const text of w.warnings)state.result.issues.push({level:'stop',driver:'',text});
  if(w.warnings.length)state.result.ready=false;
@@ -150,7 +152,10 @@ async function loadRegister(){
  }
  touch();if(state.week===week)say(n+' approved deductions loaded from the register.');
 }
+async function loadRates(){rates=await office('rates');}
 async function createDocuments(){
+ // Payment documents always use the rates kept in the database, not the built-in copy.
+ await loadRates();refresh();
  const week=state.week,{documents,unmatched,loose}=toDocuments(state.result,await office('drivers'));
  if(unmatched.length)throw Error('No driver record uses these pay names: '+unmatched.join(', ')+'. Set the pay name on each driver record. Nothing was created.');
  if(loose.length)throw Error('Add these deductions to the register first, so the driver can see the evidence: '+loose.join(', ')+'. Nothing was created.');
@@ -167,3 +172,4 @@ $('pay-print').addEventListener('click',()=>{document.body.classList.add('pay-pr
 window.addEventListener('afterprint',()=>document.body.classList.remove('pay-printing'));
 const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date());
 setWeek(sundayOf(new Date(Date.parse(today)-7*86400000).toISOString().slice(0,10)));say('');
+loadRates().then(refresh).catch(()=>{}); // Signed out: the built-in rates still allow a draft.

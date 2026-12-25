@@ -12,3 +12,4 @@ button{font:inherit;font-weight:700;min-height:46px;padding:9px 17px;border-radi
 .big{font-size:32px;font-weight:800;letter-spacing:-.8px;margin:0;font-variant-numeric:tabular-nums}
 .p-dialog{border:0;border-radius:16px;padding:22px;width:min(560px,94vw);max-height:92vh;overflow:auto;color:inherit}.p-dialog::backdrop{background:#10183099}
 @media print{.bar,nav{display:none!important}body{background:#fff;padding:0}}
+.quiz{border:0;padding:0;margin:0 0 20px}.quiz legend{font-weight:700;padding:0;margin-bottom:8px}.quiz .p-check{padding:9px 0}
