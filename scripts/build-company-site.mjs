@@ -45,7 +45,7 @@ cpSync('vendor/LICENSES.txt',resolve(office,'vendor/LICENSES.txt'));
 // The first registration form lived here. Its links have all expired; drivers now register in the portal.
 writeFileSync(resolve(onboarding,'index.html'),plainPage('This form has moved','Please ask your BESA contact for a new registration link.'));
 const portal=resolve(output,'portal');mkdirSync(portal,{recursive:true});
-for(const name of ['index.html','portal.js','setup.js','portal.css'])cpSync('portal/'+name,resolve(portal,name));
+for(const name of ['index.html','portal.js','setup.js','work.js','portal.css'])cpSync('portal/'+name,resolve(portal,name));
 for(const name of ['ui.mjs','document.mjs','document.css'])cpSync('platform/'+name,resolve(portal,name));
 cpSync('node_modules/@supabase/supabase-js/dist/umd/supabase.js',resolve(portal,'supabase.js'));
 // Document viewer and signature page, shared by the office and the driver portal.

@@ -28,7 +28,7 @@ jobs:
           check https://besalogistics.co.uk/office/operations/shell.mjs 'MENU' || rc=1
           check https://besalogistics.co.uk/office/ 'login-screen' || rc=1
           check https://besalogistics.co.uk/office/app.js 'renderActiveView' || rc=1
-          check https://besalogistics.co.uk/office/rota.html 'Rota' || rc=1
+          check https://besalogistics.co.uk/office/rota.html 'records.html#rota' || rc=1
           echo "Final website verification status: $rc"
           exit "$rc"
       - name: Diagnose published homepage and Netlify response

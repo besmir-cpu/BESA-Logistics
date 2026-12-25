@@ -7,6 +7,7 @@ export function h(tag,props={},...children){
  }
  n.append(...children.flat(Infinity).filter(c=>c!=null&&c!==false));return n;
 }
+export const many=(n,one,more=one+'s')=>n+' '+(n===1?one:more);
 export const pounds=p=>(p<0?'-':'')+'£'+(Math.abs(p||0)/100).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
 export const day=v=>v?new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:v.length>10?'Europe/London':'UTC'}).format(new Date(v.length>10?v:v+'T00:00:00Z')):'—';
 export const time=v=>v?new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'}).format(new Date(v)):'—';
@@ -42,13 +43,13 @@ export function ask(title,fields,button,submit,note){
  box.append(h('h2',{},title),note?h('p',{class:'p-note'},note):'',form);box.addEventListener('close',()=>box.remove());document.body.append(box);box.showModal();
 }
 // Phone photos are resized in the browser so they stay under the upload limit.
-export async function prepare(file){
+export async function prepare(file,widest=2400,quality=.88){
  if(!file)throw Error('Choose a file');
- if(file.type==='application/pdf'||file.size<1500000&&['image/jpeg','image/png','image/webp'].includes(file.type)){if(file.size>8388608)throw Error('Files can be up to 8 MB');return file;}
+ if(file.type==='application/pdf'||widest===2400&&file.size<1500000&&['image/jpeg','image/png','image/webp'].includes(file.type)){if(file.size>8388608)throw Error('Files can be up to 8 MB');return file;}
  if(!file.type.startsWith('image/'))throw Error('Use a photo or a PDF');
  let image;try{image=await createImageBitmap(file,{imageOrientation:'from-image'});}catch{throw Error('This photo type cannot be read. Take a screenshot of it, or use JPG');}
- const scale=Math.min(1,2400/Math.max(image.width,image.height)),canvas=h('canvas',{width:Math.round(image.width*scale),height:Math.round(image.height*scale)});
- canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.88));if(!blob)throw Error('This photo could not be read');
+ const scale=Math.min(1,widest/Math.max(image.width,image.height)),canvas=h('canvas',{width:Math.round(image.width*scale),height:Math.round(image.height*scale)});
+ canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',quality));if(!blob)throw Error('This photo could not be read');
  return new File([blob],file.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'});
 }
 // Reads the PDFs inside a ZIP, so a whole set can be added from a phone in one go.

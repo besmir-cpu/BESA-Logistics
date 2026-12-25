@@ -1,6 +1,6 @@
 // Home: what needs doing, from drivers, pay and fleet together.
 import {h,pounds,addDays,sunday,ukToday,weekNo} from '../platform/ui.mjs';
-import {office,extras,operations} from '../platform/api.mjs';
+import {office,extras,operations,dsp} from '../platform/api.mjs';
 const list=document.getElementById('home-needs'),stop=document.getElementById('home-stop'),people=document.getElementById('home-people');let turn=0;
 // Opens the driver list showing only these people.
 const show=(title,drivers)=>e=>{e.preventDefault();try{sessionStorage.setItem('besa-picked',JSON.stringify({title,ids:drivers.map(d=>d.id)}));}catch{/* private browsing: shows everyone */}location.href='records.html#drivers';};
@@ -10,13 +10,18 @@ async function draw(){
  const mine=++turn,state=(d,key)=>d.progress?.find(p=>p.key===key)?.state,today=ukToday(),w=addDays(sunday(today),-7);
  try{
   const pay=['Owner','Payroll'].includes((await office('me')).role);
-  const [all,dash,sum,inv,inc,courses]=await Promise.all([office('drivers'),office('dashboard'),extras('summary'),pay?office('invoices',{week_start:w}):[],operations('incidents'),operations('courses')]);
+  const next=addDays(today,1),[now,then,harm,all,dash,sum,inv,inc,courses]=await Promise.all([dsp('today',{day:today}),dsp('today',{day:next}),dsp('damage'),office('drivers'),office('dashboard'),extras('summary'),pay?office('invoices',{week_start:w}):[],operations('incidents'),operations('courses')]);
   if(mine!==turn)return;
   const real=all.filter(d=>!d.test),active=real.filter(d=>d.stage==='Active'),starting=real.filter(d=>['Invited','In progress','Awaiting approval','Signing'].includes(d.stage)),live=inv.filter(i=>i.status!=='Void'&&!i.test),by=s=>live.filter(i=>i.status===s).length;
   const blocked=active.filter(d=>['right-to-work','licence'].some(k=>['expired','rejected','todo'].includes(state(d,k)))),soon=dash.expiring.filter(e=>e.expires_on>=today),ending=real.filter(d=>soon.some(e=>e.driver_id===d.id));
   const missing=courses.filter(c=>c.published_at&&!c.archived_at).map(c=>['Active drivers who have not passed: '+c.title,active.filter(d=>!c.passed.some(p=>p.driver_id===d.id&&(!p.expires_on||p.expires_on>=today))).length,'records.html#training']);
   const pick=(label,drivers,tone)=>[label,drivers.length,'records.html#drivers',tone,show(label,drivers)];
+  const van=s=>['C1','C2','EW','RA','SWEEPER','BRISTOL'].includes(s.code)&&!s.v,at='records.html#today',short=[now,then].map(x=>{const t=x.target;if(!t)return 0;const n=f=>x.shifts.filter(f).length;return Math.max(0,t.c1-n(s=>['C1','RA','EW'].includes(s.code)))+Math.max(0,t.c2-n(s=>s.code==='C2'));});
   const rows=[
+   ['Drivers short today',short[0],at,'bad'],['Drivers short tomorrow',short[1],at,'bad'],
+   ['Drivers with no van today',now.shifts.filter(van).length,at,'bad'],['Drivers with no van tomorrow',then.shifts.filter(van).length,at],
+   ['Drivers who said no for today or tomorrow',[now,then].flatMap(x=>x.shifts).filter(s=>s.reply==='Declined').length,at],
+   ['Damage reports to decide',harm.filter(d=>d.status==='To review').length,'records.html#damage'],
    pick('Drivers whose details need your approval',starting.filter(d=>d.stage==='Awaiting approval')),
    pick('Drivers who have signed and are ready to confirm',starting.filter(d=>d.stage==='Signing'&&state(d,'agreements')==='done')),
    pick('Bank changes to check',real.filter(d=>state(d,'bank')==='review')),
