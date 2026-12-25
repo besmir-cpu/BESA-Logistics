@@ -69,7 +69,7 @@ export function calculateWeek({weekStart,days,entries=[],ridealongRate,rules=RUL
   if(!Number.isSafeInteger(amount)||amount<0||(needsAmount&&amount===0))return bad('needs an amount above zero.');
   if(['extra','deduction','damage'].includes(e.type)&&!cleanName(e.reason))return bad('needs a reason the driver can read.');
   if(e.type==='damage'&&!cleanName(e.evidence))return bad('needs the damage report or claim reference.');
-  const id=[nameKey(who),e.type,e.date,e.amount,e.hours,cleanName(e.reason),cleanName(e.evidence)].join('|');
+  const id=[nameKey(who),e.type,e.date,e.amount,e.hours,cleanName(e.reason),cleanName(e.evidence),e.deductionId].join('|');
   if(seen.has(id))return bad('is an exact duplicate, so it was not applied twice.');
   seen.add(id);
   const p=person(who);
@@ -106,15 +106,15 @@ export function calculateWeek({weekStart,days,entries=[],ridealongRate,rules=RUL
    issue('check','Is paid for a ridealong and other work on '+date+'. Confirm both happened.',p.driver);
   const items=[],full=[...p.routeDays.keys(),...p.office].sort();
   const byRate=new Map();for(const d of full)byRate.set(dayRate(d,rules),(byRate.get(dayRate(d,rules))||0)+1);
-  let basic=0;for(const [rate,n] of byRate){basic+=rate*n;items.push({kind:'pay',text:n+' day'+(n===1?'':'s')+' at '+pounds(rate),pence:rate*n});}
-  const ridealong=p.ridealongs.size*raRate;if(ridealong)items.push({kind:'pay',text:p.ridealongs.size+' ridealong'+(p.ridealongs.size===1?'':'s')+' at '+pounds(raRate),pence:ridealong});
+  let basic=0;for(const [rate,n] of byRate){basic+=rate*n;items.push({kind:'pay',text:n+' day'+(n===1?'':'s')+' at '+pounds(rate),pence:rate*n,quantity:n,rate});}
+  const ridealong=p.ridealongs.size*raRate;if(ridealong)items.push({kind:'pay',text:p.ridealongs.size+' ridealong'+(p.ridealongs.size===1?'':'s')+' at '+pounds(raRate),pence:ridealong,quantity:p.ridealongs.size,rate:raRate});
   if(p.training)items.push({kind:'pay',text:'App training',pence:p.training});
-  const lead=p.lead*p.routeDays.size;if(lead)items.push({kind:'pay',text:'Lead pay, '+p.routeDays.size+' day'+(p.routeDays.size===1?'':'s'),pence:lead});
+  const lead=p.lead*p.routeDays.size;if(lead)items.push({kind:'pay',text:'Lead pay, '+p.routeDays.size+' day'+(p.routeDays.size===1?'':'s'),pence:lead,quantity:p.routeDays.size,rate:p.lead});
   if(p.performance)items.push({kind:'pay',text:'Performance pay',pence:p.performance});
   let hourly=0,hours=0;
   for(const [date,h] of [...p.hourly].sort()){
    if(date>rules.contractHourConfirmedTo)issue('stop','The hourly rate from 3 January 2027 has not been confirmed.',p.driver);
-   const value=Math.round(h*rules.contractHour);hourly+=value;hours+=h;items.push({kind:'pay',text:h+' hours on '+date+' at '+pounds(rules.contractHour),pence:value});
+   const value=Math.round(h*rules.contractHour);hourly+=value;hours+=h;items.push({kind:'pay',text:h+' hours on '+date+' at '+pounds(rules.contractHour),pence:value,quantity:h,rate:rules.contractHour});
   }
   items.push(...p.items);
   const other=p.other+hourly,gross=basic+ridealong+p.training+lead+p.performance+other;
@@ -127,13 +127,13 @@ export function calculateWeek({weekStart,days,entries=[],ridealongRate,rules=RUL
   if(gross>0&&gross<floor)issue('stop','Pay of '+pounds(gross)+' is under the minimum wage of '+pounds(floor)+' before deductions.',p.driver);
   let otherDeduction=0,damage=0;
   for(const d of p.deductions){
-   const take=Math.min(room,d.amount);room-=take;otherDeduction+=take;
-   if(take)items.push({kind:'deduction',text:cleanName(d.reason),evidence:cleanName(d.evidence),date:d.date||'',pence:-take});
+   const take=Math.min(room,d.amount,d.weeklyMax||Infinity);room-=take;otherDeduction+=take;
+   if(take)items.push({kind:'deduction',text:cleanName(d.reason),evidence:cleanName(d.evidence),date:d.date||'',pence:-take,deductionId:d.deductionId});
    if(take<d.amount)carry.push({driver:p.driver,type:'deduction',date:d.date||'',amount:d.amount-take,reason:cleanName(d.reason),evidence:cleanName(d.evidence)});
   }
   p.damages.forEach((d,i)=>{
-   const take=i===0?Math.min(room,d.amount,rules.damageWeeklyCap):0;room-=take;damage+=take;
-   if(take)items.push({kind:'deduction',text:cleanName(d.reason),evidence:cleanName(d.evidence),date:d.date||'',pence:-take,balance:d.amount-take});
+   const take=i===0?Math.min(room,d.amount,d.weeklyMax||rules.damageWeeklyCap,rules.damageWeeklyCap):0;room-=take;damage+=take;
+   if(take)items.push({kind:'deduction',text:cleanName(d.reason),evidence:cleanName(d.evidence),date:d.date||'',pence:-take,balance:d.amount-take,deductionId:d.deductionId});
    if(take<d.amount)carry.push({driver:p.driver,type:'damage',date:d.date||'',amount:d.amount-take,reason:cleanName(d.reason),evidence:cleanName(d.evidence)});
   });
   if(!gross&&(p.damages.length||p.deductions.length))issue('check','Owes '+pounds([...p.damages,...p.deductions].reduce((n,d)=>n+d.amount,0))+' but has no pay this week.',p.driver);
@@ -146,4 +146,21 @@ export function calculateWeek({weekStart,days,entries=[],ridealongRate,rules=RUL
  const paid=lines.filter(l=>l.gross>0),sum=k=>lines.reduce((n,l)=>n+l[k],0);
  return {weekStart,lines,issues,carry,held,ready:!issues.some(i=>i.level==='stop'),
   totals:{drivers:paid.length,routes:sum('routes'),ridealongs:sum('ridealongs'),gross:sum('gross'),otherDeduction:sum('otherDeduction'),damage:sum('damage'),net:sum('net')}};
+}
+
+// Turns a finished week into payment documents. Everything here is checked again
+// by the database, which works out its own totals.
+export function toDocuments(result,drivers){
+ if(!result.ready)throw Error('Fix the problems listed for this week first.');
+ const byName=new Map(drivers.filter(d=>d.pay_name).map(d=>[nameKey(d.pay_name),d])),unmatched=[],loose=[],documents=[];
+ for(const l of result.lines){
+  if(!l.gross)continue;
+  const d=byName.get(nameKey(l.driver));
+  if(!d){unmatched.push(l.driver);continue;}
+  if(l.items.some(i=>i.kind==='deduction'&&!i.deductionId)){loose.push(l.driver);continue;}
+  documents.push({driver_id:d.id,minimum:Math.min(l.floor,l.gross),lines:l.items.map(i=>i.kind==='deduction'?
+   {kind:'deduction',description:i.text+(i.evidence?' ('+i.evidence+')':''),quantity:1,rate:-i.pence,deduction_id:i.deductionId}:
+   {kind:'income',description:i.text,quantity:i.quantity||1,rate:i.rate??i.pence})});
+ }
+ return {documents,unmatched,loose};
 }

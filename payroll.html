@@ -31,7 +31,7 @@
 </div>
 <div id="pay-map" class="payment-fields pay-map" hidden></div>
 <p class="payment-hint" id="pay-files">Entries cover ridealongs, app training, lead pay, extras, deductions and damage. Last week’s “carried over” file can be added on top.</p>
-<div class="payment-actions"><button type="button" id="pay-template" class="secondary">Blank entries file</button><button type="button" id="pay-clear" class="secondary">Clear this week</button></div>
+<div class="payment-actions"><button type="button" id="pay-register" class="secondary">Load approved deductions</button><button type="button" id="pay-template" class="secondary">Blank entries file</button><button type="button" id="pay-clear" class="secondary">Clear this week</button></div>
 </section>
 <p id="pay-message" class="payment-message" role="status" aria-live="polite"></p>
 <section id="pay-results" hidden>
@@ -40,7 +40,7 @@
 <details class="payment-checks" id="pay-issues-box"><summary id="pay-issues-title"></summary><ul id="pay-issues"></ul></details>
 <div class="payment-breakdown">
 <div class="payment-summary-head"><label>Find driver <input id="pay-search" type="search" placeholder="Search driver…"></label>
-<div class="payment-actions"><button type="button" id="pay-export" class="secondary">Pay sheet</button><button type="button" id="pay-carry" class="secondary">Carried over</button></div></div>
+<div class="payment-actions"><button type="button" id="pay-export" class="secondary">Pay sheet</button><button type="button" id="pay-carry" class="secondary">Carried over</button><button type="button" id="pay-documents" class="secondary">Create payment documents</button></div></div>
 <div class="payment-table-wrap"><table class="payment-table pay-table"><thead><tr><th>Driver</th><th>Days</th><th>Ridealongs</th><th>Pay before</th><th>Deductions</th><th>Damage</th><th>To pay</th></tr></thead><tbody id="pay-rows"></tbody></table></div></div>
 </section>
 <dialog id="pay-statement" aria-labelledby="pay-statement-name"><div id="pay-statement-body"></div>

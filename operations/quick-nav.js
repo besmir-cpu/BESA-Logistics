@@ -4,7 +4,7 @@
 (()=>{
   'use strict';
   const warmed=new Set();
-  const eligible=new Set(['index.html','rota.html','payments.html','payment-tracker.html','payroll.html']);
+  const eligible=new Set(['index.html','rota.html','payments.html','payment-tracker.html','payroll.html','records.html']);
   function warm(anchor){
     if(!anchor)return;
     let url;

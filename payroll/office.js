@@ -1,4 +1,5 @@
-import {calculateWeek,sundayOf,isDate,weekDays,pounds,ENTRY_TYPES} from './engine.mjs';
+import {office} from '../platform/api.mjs';
+import {calculateWeek,toDocuments,sundayOf,isDate,weekDays,pounds,ENTRY_TYPES} from './engine.mjs';
 import {parseTable,detectColumns,readServiceDetails,readEntries,readPence,toCsv,cellText,REQUIRED,ENTRY_HEADINGS} from './import.mjs';
 import {changed,contextChanged} from '../operations/draft-state.mjs';
 import {loadExcelJS} from '../operations/lazy-excel.mjs';
@@ -80,7 +81,7 @@ function render(){
  $('pay-issues-box').hidden=!r.issues.length;$('pay-issues-box').open=stops>0;
  $('pay-issues-title').textContent=r.issues.length+(r.issues.length===1?' thing':' things')+' to check';
  $('pay-issues').replaceChildren(...[...r.issues].sort((a,b)=>(b.level==='stop')-(a.level==='stop')).map(i=>el('li',(i.driver?i.driver+': ':'')+i.text,i.level)));
- $('pay-export').disabled=stops>0;$('pay-carry').disabled=stops>0||!r.carry.length;
+ $('pay-export').disabled=stops>0;$('pay-documents').disabled=stops>0;$('pay-carry').disabled=stops>0||!r.carry.length;
  rows();
 }
 function rows(){
@@ -139,6 +140,25 @@ picker('pay-service',loadService);picker('pay-entries',loadEntries);
 $('pay-week').addEventListener('change',e=>setWeek(e.target.value));
 $('pay-ridealong').addEventListener('change',e=>{current().ridealong=e.target.value.trim();say('');touch();});
 $('pay-search').addEventListener('input',rows);
+async function loadRegister(){
+ const w=current(),week=state.week,open=await office('deductions',{open:true});
+ // Reloading replaces the earlier copy, so a balance is never taken twice.
+ w.entries=w.entries.filter(e=>!e.deductionId);let n=0;
+ for(const d of open){
+  const left=d.amount-d.taken;if(left<=0||d.start_week>week)continue;
+  w.entries.push({driver:d.pay_name||d.driver,type:d.type==='Van damage'?'damage':'deduction',date:d.occurred_on,amount:left,hours:0,reason:d.type+': '+d.comment,evidence:d.reference||'Photo on file',mentor:'',deductionId:d.id,weeklyMax:d.weekly_max||0});n++;
+ }
+ touch();if(state.week===week)say(n+' approved deductions loaded from the register.');
+}
+async function createDocuments(){
+ const week=state.week,{documents,unmatched,loose}=toDocuments(state.result,await office('drivers'));
+ if(unmatched.length)throw Error('No driver record uses these pay names: '+unmatched.join(', ')+'. Set the pay name on each driver record. Nothing was created.');
+ if(loose.length)throw Error('Add these deductions to the register first, so the driver can see the evidence: '+loose.join(', ')+'. Nothing was created.');
+ if(!window.confirm('Create '+documents.length+' draft payment documents for the week starting '+ukDate(week)+'? Drivers see nothing until you publish.'))return;
+ const r=await office('invoices.create',{week_start:week,invoices:documents});say(r.created+' drafts created. Open Driver records, then Payments, to approve and publish.');
+}
+const run=(id,task)=>$(id).addEventListener('click',async()=>{$(id).disabled=true;try{await task();}catch(e){say(e.message,true);}finally{$(id).disabled=false;}});
+run('pay-register',loadRegister);run('pay-documents',createDocuments);
 $('pay-export').addEventListener('click',exportSheet);$('pay-carry').addEventListener('click',exportCarry);
 $('pay-template').addEventListener('click',()=>download('BESA-pay-entries-template.csv',[ENTRY_HEADINGS]));
 $('pay-clear').addEventListener('click',()=>{if(!window.confirm('Clear the files loaded for this week? Saved versions stay.'))return;state.weeks.set(state.week,blank());say('Cleared.');touch();});

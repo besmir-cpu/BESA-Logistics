@@ -1,0 +1,87 @@
+// Office and driver use the built pages against the real migration on a test Postgres.
+const {test,expect}=require('@playwright/test');
+const {Client}=require('pg');const {randomUUID}=require('node:crypto');
+const site=process.env.BESA_PRODUCTION_URL||'http://127.0.0.1:4174/',shots=process.env.BESA_SHOTS;
+const ADMIN='11111111-1111-4111-8111-111111111111',DRIVER='33333333-3333-4333-8333-333333333333',USER='d1111111-1111-4111-8111-111111111111';
+const jpg=Buffer.from('/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AN//Z','base64'),pdf=Buffer.from('%PDF-1.4\nSynthetic agreement\n%%EOF');
+const files=new Map();let db,line=Promise.resolve();
+// One database connection, so requests take turns.
+const inTurn=fn=>{const r=line.then(fn);line=r.catch(()=>{});return r;};
+test.skip(!process.env.BESA_TEST_DB,'needs a test database');
+test.beforeAll(async()=>{db=new Client({connectionString:process.env.BESA_TEST_DB});await db.connect();await db.query('insert into auth.users values($1,$2)',[USER,'jordan@example.test']);await db.query("update besa_drivers set first_name='Jordan',last_name='Example',email='jordan@example.test',phone='07000000001' where id=$1",[DRIVER]);});
+test.afterAll(()=>db.end());
+const jwt=(sub,aal)=>[{alg:'none'},{sub,aal,role:'authenticated',exp:4102444800}].map(x=>Buffer.from(JSON.stringify(x)).toString('base64url')).join('.')+'.x';
+async function open(browser,who,aal,key,size){
+ const context=await browser.newContext({viewport:size,acceptDownloads:true}),page=await context.newPage(),errors=[];
+ page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+ await context.addInitScript(([key,token,id])=>localStorage.setItem(key,JSON.stringify({access_token:token,refresh_token:'x',token_type:'bearer',expires_in:9999999,expires_at:4102444800,user:{id,email:'x@example.test'}})),[key,jwt(who,aal),who]);
+ await context.route('https://xyicnwfwsmbfcputqrbn.supabase.co/**',async route=>{
+  const q=route.request(),path=decodeURIComponent(new URL(q.url()).pathname),cors={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'};
+  if(q.method()==='OPTIONS')return route.fulfill({status:200,headers:cors});
+  const send=(json,status=200)=>route.fulfill({status,headers:cors,json}),claims=JSON.parse(Buffer.from((q.headers().authorization||'').split('.')[1]||'e30','base64url'));
+  const asUser=(sql,args)=>inTurn(async()=>{await db.query('begin');try{await db.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify(claims)]);await db.query('set local role authenticated');const r=await db.query(sql,args);await db.query('commit');return r;}catch(e){await db.query('rollback');throw e;}});
+  try{
+   const rpc=/\/rest\/v1\/rpc\/(besa_office|besa_portal)$/.exec(path);
+   if(rpc){const b=q.postDataJSON();return send((await asUser(`select public.${rpc[1]}($1,$2) r`,[b.p_action,b.p_args])).rows[0].r);}
+   if(path.endsWith('/functions/v1/besa-driver-account')){await db.query('select besa_link_driver_account($1,$2)',[q.postDataJSON().driverId,USER]);return send({ok:true});}
+   const sign=/\/storage\/v1\/object\/sign\/([^/]+)\/(.+)$/.exec(path);if(sign)return send({signedURL:'/object/sign/'+sign[1]+'/'+sign[2]+'?token=x'});
+   const object=/\/storage\/v1\/object\/(?:authenticated\/)?([^/]+)\/(.+)$/.exec(path);
+   if(object&&q.method()==='POST'){await asUser('insert into storage.objects(id,bucket_id,name) values($1,$2,$3)',[randomUUID(),object[1],object[2]]);files.set(object[2],q.postDataBuffer());return send({Id:'x',Key:object[2]});}
+   if(object){const r=await asUser('select 1 from storage.objects where bucket_id=$1 and name=$2',[object[1],object[2]]);return r.rowCount?route.fulfill({status:200,headers:cors,contentType:'application/pdf',body:pdf}):send({message:'not found'},404);}
+   return send([]);
+  }catch(e){return send({code:e.code,message:e.message},e.code==='42501'?403:400);}
+ });
+ return {page,errors,shot:async n=>shots&&page.screenshot({path:shots+'/'+n+'.png',fullPage:true})};
+}
+const pick=(name,type,buffer)=>({name,mimeType:type,buffer});
+test('from invitation to paid, in the office and on the driver’s phone',async({browser})=>{
+ test.setTimeout(150000);
+ const o=await open(browser,ADMIN,'aal2','sb-xyicnwfwsmbfcputqrbn-auth-token',{width:1400,height:950}),d=await open(browser,USER,'aal1','besa-driver',{width:390,height:844});
+ o.page.setDefaultTimeout(8000);d.page.setDefaultTimeout(8000);const O=o.page,D=d.page,save=(p,name)=>p.getByRole('button',{name,exact:true}).click();
+ await db.query("grant select,insert on storage.objects to authenticated");
+ // Agreement: added, then published
+ await O.goto(site+'office/records.html#agreements');await save(O,'Add agreement');await O.getByLabel('Title').fill('Service agreement');await O.getByLabel('PDF').setInputFiles(pick('a.pdf','application/pdf',pdf));await save(O,'Upload as draft');
+ // The stub returns the same bytes the browser hashed.
+ await expect(O.getByText('Draft',{exact:true})).toBeVisible();await save(O,'Publish');await expect(O.getByText('Published',{exact:true})).toBeVisible();
+ await O.goto(site+'office/records.html#drivers');await O.getByRole('button',{name:/Not started/}).click();await save(O,'Start onboarding');await expect(O.locator('#p-alert')).toContainText('Onboarding started');
+ // Driver
+ await D.goto(site+'portal/');await expect(D.getByRole('heading',{name:'Hello Jordan'})).toBeVisible();await d.shot('driver-1-start');
+ await D.goto(site+'portal/#me');
+ for(const [l,v] of Object.entries({'Date of birth *':'1992-04-05','Nationality *':'British','Address line 1 *':'1 Example Road','Town or city *':'Maidstone','Postcode *':'ME14 1AA','Emergency contact name *':'Sam Example','How do you know them? *':'Brother','Emergency contact number *':'07000000002'}))await D.getByLabel(l,{exact:true}).fill(v);
+ await save(D,'Save');await expect(D.getByRole('heading',{name:'Hello Jordan'})).toBeVisible();
+ const add=async kinds=>{for(const k of kinds){await D.getByLabel('Upload '+k).setInputFiles(pick(k+'.jpg','image/jpeg',jpg));await expect(D.locator('li',{hasText:k})).toContainText('Added');}};
+ await D.goto(site+'portal/#right-to-work');await add(['Passport cover','Passport photo page']);await save(D,'Send for checking');await expect(D.getByRole('heading',{name:'Hello Jordan'})).toBeVisible();
+ await D.goto(site+'portal/#licence');await add(['Licence front','Licence back']);await D.getByLabel('Licence number *').fill('EXAMP901234JX9AB');await D.getByLabel('Licence expiry date *').fill('2032-04-04');await save(D,'Send for checking');await expect(D.locator('.p-status')).toContainText('selfie');await add(['Selfie']);await d.shot('driver-2-licence');await save(D,'Send for checking');await expect(D.getByRole('heading',{name:'Hello Jordan'})).toBeVisible();
+ await D.goto(site+'portal/#bank');await D.getByLabel('Name on the account *').fill('Jordan Example');await D.getByLabel('Bank name *').fill('Example Bank');await D.getByLabel('Sort code *').fill('12-34-56');await D.getByLabel('Account number *').fill('12345678');await save(D,'Send for approval');await expect(D.getByRole('heading',{name:'Hello Jordan'})).toBeVisible();
+ await D.goto(site+'portal/#tax');await D.getByLabel('National Insurance number *').fill('AB123456C');await save(D,'Save');await expect(D.getByRole('heading',{name:'Hello Jordan'})).toBeVisible();
+ await D.goto(site+'portal/#documents');await D.getByRole('link',{name:'Service agreement'}).click();await expect(D.getByRole('button',{name:'Sign',exact:true})).toBeHidden();await save(D,'Load document');const popup=D.waitForEvent('popup');await D.getByRole('link',{name:/Read Service agreement/}).click();await (await popup).close();
+ await D.getByLabel('I have read this document and I agree to it').check();await D.getByLabel('Type your full name to sign *').fill('Wrong Name');await save(D,'Sign');await expect(D.locator('.p-status')).toContainText('exactly');await D.getByLabel('Type your full name to sign *').fill('Jordan Example');await d.shot('driver-3-sign');await save(D,'Sign');await expect(D.getByText('Signed',{exact:true})).toBeVisible();
+ await D.goto(site+'portal/#home');await save(D,'Send to BESA');await expect(D.getByText('All sent. BESA is checking everything.')).toBeVisible();await d.shot('driver-4-sent');
+ // Office approves
+ await O.goto(site+'office/records.html#driver/'+DRIVER);await expect(O.getByText('New bank details are waiting')).toBeVisible();await save(O,'Activate driver');await expect(O.locator('#p-alert')).toContainText('Not ready');
+ const approve=async(title,method,expiry)=>{await O.locator('section',{has:O.getByRole('heading',{name:title,exact:true})}).getByRole('button',{name:'Approve',exact:true}).click();const b=O.locator('dialog[open]');await b.getByLabel('How was it checked? *').selectOption(method);await b.getByLabel('Evidence on file').selectOption({index:1});if(expiry)await b.getByLabel('Expiry or next check date').fill(expiry);else await b.getByLabel('There is no expiry date').check();await b.getByLabel(/checked this myself/).check();await b.getByRole('button',{name:'Approve',exact:true}).click();await expect(O.locator('dialog[open]')).toHaveCount(0);};
+ await approve('Right to work','Original document seen in person');await approve('Driving licence','DVLA check code','2032-04-04');
+ await save(O,'Approve bank details');await O.getByLabel(/I rang the driver/).check();await save(O,'Approve');await expect(O.locator('dialog[open]')).toHaveCount(0);await save(O,'Activate driver');await expect(O.locator('#p-alert')).toContainText('now active');await o.shot('office-1-driver');
+ // Deduction with evidence
+ await O.goto(site+'office/records.html#deductions');await save(O,'New deduction');const b=O.locator('dialog[open]');await b.getByLabel('Driver *').selectOption({label:'Jordan Example'});await b.getByLabel('Total amount (£) *').fill('80');await b.getByLabel('Date it happened *').fill('2026-12-10');await b.getByLabel('Start in the week beginning *').fill('2026-12-13');await b.getByLabel('Report or claim reference').fill('RPT-104');await b.getByLabel(/What happened/).fill('Full nearside mirror replaced on van EX12 AMP');await b.getByLabel('Photo or evidence').setInputFiles(pick('m.jpg','image/jpeg',jpg));await b.getByRole('button',{name:'Save for approval'}).click();await expect(O.locator('#p-alert')).toContainText('Approve it');await save(O,'Approve');await expect(O.getByText('Approved',{exact:true})).toBeVisible();
+ // Weekly pay to payment documents
+ await O.goto(site+'office/payroll.html');await O.locator('#pay-week').fill('2026-12-13');await O.locator('#pay-week').blur();
+ const rows='Date,Delivery Associate,Route,Service Type,Shipments Delivered,Excluded?\n'+Array.from({length:7},(_,i)=>`${13+i}/12/2026,${i<4?'Jordan Example':'Unknown Person'},CX${i},Standard Parcel,100,No`).join('\n');
+ await O.locator('#pay-service').setInputFiles(pick('s.csv','text/csv',Buffer.from(rows)));await O.locator('#pay-register').click();await expect(O.locator('#pay-message')).toContainText('1 approved deductions loaded');await O.locator('#pay-register').click();await expect(O.locator('#pay-taken')).toHaveText('£50.00');
+ await O.locator('#pay-documents').click();await expect(O.locator('#pay-message')).toContainText('Unknown Person');
+ await O.locator('#pay-clear').click();await O.locator('#pay-service').setInputFiles(pick('s.csv','text/csv',Buffer.from(rows.replaceAll('Unknown Person','Jordan Example'))));await O.locator('#pay-register').click();await O.locator('#pay-documents').click();await expect(O.locator('#pay-message')).toContainText('1 drafts created');
+ await O.goto(site+'office/records.html#payments');
+ for(let n=0;n<60&&!(await O.getByText('13 Dec 2026 to').count());n++){await save(O,Date.now()<Date.parse('2026-12-20')?'Later →':'← Earlier');await O.waitForTimeout(80);}
+ await expect(O.getByRole('link',{name:'Jordan Example'})).toBeVisible();await D.goto(site+'portal/#pay');await expect(D.getByText('Your payments will show here each week.')).toBeVisible();
+ await save(O,'1. Approve');await expect(O.locator('#p-alert')).toContainText('cannot see them yet');await save(O,'2. Publish to drivers');await expect(O.locator('#p-alert')).toContainText('Published');
+ const [bank]=await Promise.all([O.waitForEvent('download'),save(O,'3. Download bank file')]);const text=require('node:fs').readFileSync(await bank.path(),'utf8');expect(text).toContain('"12345678","913.90","BLL-000001"');await o.shot('office-2-payments');
+ // Driver sees it, asks, gets a reply, is paid
+ await D.reload();await D.getByRole('link',{name:/Week 51/}).click();await expect(D.locator('.doc')).toContainText('£913.90');await expect(D.locator('.doc')).toContainText('£30.00 left to pay');await expect(D.locator('.doc')).toContainText('Payment statement');await expect(D.locator('.doc')).not.toContainText('SELF-BILLING');await d.shot('driver-5-payment');
+ await save(D,'Ask about this');await D.getByLabel('Your question *').fill('Can I see the damage photo?');await save(D,'Send');await expect(D.getByText('Waiting for a reply')).toBeVisible();
+ await O.goto(site+'office/records.html#questions');await save(O,'Reply');await O.getByLabel('Your reply *').fill('Yes, press See photo on the deduction.');await save(O,'Send reply');await D.reload();await expect(D.getByText(/BESA: Yes, press/)).toBeVisible();
+ await O.goto(site+'office/records.html#payments');await expect(O.getByRole('link',{name:'Jordan Example'})).toBeVisible();await save(O,'4. Mark as paid');await save(O,'Mark as paid');await expect(O.getByText('Paid',{exact:true}).last()).toBeVisible();await D.goto(site+'portal/#home');await expect(D.getByText('Paid',{exact:true})).toBeVisible();await d.shot('driver-6-home');
+ for(const p of ['home','pay','documents','me','bank'])
+ {await D.goto(site+'portal/#'+p);await D.waitForTimeout(150);expect(await D.evaluate(()=>document.documentElement.scrollWidth-innerWidth),p).toBeLessThanOrEqual(1);}
+ await O.setViewportSize({width:390,height:844});for(const p of ['drivers','payments','deductions','agreements','driver/'+DRIVER]){await O.goto(site+'office/records.html#'+p);await O.waitForTimeout(250);expect(await O.evaluate(()=>document.documentElement.scrollWidth-innerWidth),p).toBeLessThanOrEqual(1);}
+ expect(o.errors).toEqual([]);expect(d.errors).toEqual([]);
+});
