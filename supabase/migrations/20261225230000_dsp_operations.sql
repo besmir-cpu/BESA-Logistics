@@ -255,7 +255,7 @@ begin
   perform private.besa_need(jsonb_typeof(a->'photos')='array' and jsonb_array_length(a->'photos') between 4 and 12,'Add a photo of every side');
   for r in select value->>'path' path from jsonb_array_elements(a->'photos') loop perform private.besa_need(r.path like d::text||'/driver/%' and exists(select 1 from storage.objects where bucket_id='besa-driver-private-evidence' and name=r.path),'A photo did not finish uploading');end loop;
   insert into public.besa_van_checks(driver_id,vehicle_id,day,mileage,note,photos) values(d,v,today,nullif(a->>'mileage','')::integer,trim(left(coalesce(a->>'note',''),500)),(select jsonb_agg(jsonb_build_object('side',left(value->>'side',30),'path',value->>'path')) from jsonb_array_elements(a->'photos')));
-  update public.besa_vehicles set current_mileage=(a->>'mileage')::integer where id=v and nullif(a->>'mileage','') is not null and (a->>'mileage')::integer between coalesce(current_mileage,0) and coalesce(current_mileage,0)+3000;perform private.besa_event(d,'Van check sent');return '{"ok":true}';
+  update public.besa_vehicles set current_mileage=(a->>'mileage')::integer where id=v and nullif(a->>'mileage','') is not null and (current_mileage is null or (a->>'mileage')::integer between current_mileage and current_mileage+3000);perform private.besa_event(d,'Van check sent');return '{"ok":true}';
  else raise exception 'Unknown request' using errcode='22023';end case;
 end $$;
 revoke all on function private.besa_works(text),private.besa_needs_van(text),private.besa_name(uuid),private.besa_van_block(uuid,date),private.besa_driver_block(uuid,date),private.besa_log_shift(uuid,date,text),private.besa_set_shift(uuid,date,text) from public,anon,authenticated;

@@ -41,7 +41,7 @@ test('rota, vans, damage, pay and money on a real database',{skip:!url},async t=
  });
  await t.test('van checks need the driver’s own photos',async()=>{
   const photos=['Front','Back','Left','Right'].map(side=>({side,path:`${A}/driver/${side}.jpg`}));await no(mine('check.add',{vehicle_id:v1,photos}),/uploading/);for(const p of photos)await file(p.path);
-  await no(mine('check.add',{vehicle_id:v1,photos},U2),/uploading/);await no(mine('check.add',{vehicle_id:v1,photos:photos.slice(1)}),/every side/);await mine('check.add',{vehicle_id:v1,photos,mileage:1200});assert.equal((await dsp('van',{vehicle_id:v1})).checks[0].photos.length,4);
+  await no(mine('check.add',{vehicle_id:v1,photos},U2),/uploading/);await no(mine('check.add',{vehicle_id:v1,photos:photos.slice(1)}),/every side/);await mine('check.add',{vehicle_id:v1,photos,mileage:1200});assert.equal((await dsp('van',{vehicle_id:v1})).checks[0].photos.length,4);assert.equal((await dsp('van',{vehicle_id:v1})).van.mileage,1200);
  });
  await t.test('damage goes to the last driver, and a charge shows the driver the photo',async()=>{
   const past=add(today,-2);await dsp('shift.set',{driver_id:B,day:past,code:'C1'});await dsp('van.many',{items:[{d:B,day:past,v:v1}]});
