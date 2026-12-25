@@ -2,7 +2,7 @@
 const {test,expect}=require('@playwright/test');
 const {Client}=require('pg');const {randomUUID}=require('node:crypto');
 const site=process.env.BESA_PRODUCTION_URL||'http://127.0.0.1:4174/',shots=process.env.BESA_SHOTS;
-const ADMIN='11111111-1111-4111-8111-111111111111',DRIVER='33333333-3333-4333-8333-333333333333',USER='d1111111-1111-4111-8111-111111111111';
+const ADMIN='11111111-1111-4111-8111-111111111111',DRIVER='33333333-3333-4333-8333-333333333333',USER='d1111111-1111-4111-8111-111111111111',TRY='d2222222-2222-4222-8222-222222222222';
 const jpg=Buffer.from('/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AN//Z','base64'),pdf=Buffer.from('%PDF-1.4\nSynthetic agreement\n%%EOF');
 const files=new Map();let db,line=Promise.resolve();
 // One database connection, so requests take turns.
@@ -24,7 +24,8 @@ async function open(browser,who,aal,key,size){
   try{
    const rpc=/\/rest\/v1\/rpc\/(besa_office|besa_portal|besa_operations|besa_driver_operations)$/.exec(path);
    if(rpc){const b=q.postDataJSON();return send((await asUser(`select public.${rpc[1]}($1,$2) r`,[b.p_action,b.p_args])).rows[0].r);}
-   if(path.endsWith('/functions/v1/besa-driver-account')){await db.query('select besa_link_driver_account($1,$2)',[q.postDataJSON().driverId,USER]);return send({ok:true});}
+   if(path.endsWith('/functions/v1/besa-driver-account')&&q.postDataJSON().action==='code')return send({email:'try@example.test',code:'123456'});
+   if(path.endsWith('/functions/v1/besa-driver-account')){await db.query('select besa_link_driver_account($1,$2)',[q.postDataJSON().driverId,q.postDataJSON().driverId===DRIVER?USER:TRY]);return send({ok:true});}
    const sign=/\/storage\/v1\/object\/sign\/([^/]+)\/(.+)$/.exec(path);if(sign)return send({signedURL:'/object/sign/'+sign[1]+'/'+sign[2]+'?token=x'});
    const object=/\/storage\/v1\/object\/(?:authenticated\/)?([^/]+)\/(.+)$/.exec(path);
    if(object&&q.method()==='POST'){await asUser('insert into storage.objects(id,bucket_id,name) values($1,$2,$3)',[randomUUID(),object[1],object[2]]);files.set(object[2],q.postDataBuffer());return send({Id:'x',Key:object[2]});}
@@ -104,4 +105,12 @@ test('incident, training, announcement, equipment, rates and a test driver',asyn
  await O.goto(site+'office/records.html#reports');await O.setViewportSize({width:390,height:844});for(const p of ['reports','incidents','training','announcements','equipment','settings']){await O.goto(site+'office/records.html#'+p);await O.waitForTimeout(250);expect(await O.evaluate(()=>document.documentElement.scrollWidth-innerWidth),p).toBeLessThanOrEqual(1);}
  for(const p of ['home','incident','training','news']){await D.goto(site+'portal/#'+p);await D.waitForTimeout(200);expect(await D.evaluate(()=>document.documentElement.scrollWidth-innerWidth),p).toBeLessThanOrEqual(1);}
  expect(o.errors).toEqual([]);expect(d.errors).toEqual([]);
+});
+
+test('a test driver gets a code from the office and can type it in',async({browser})=>{
+ await db.query('insert into auth.users values($1,$2) on conflict do nothing',[TRY,'try@example.test']);
+ const o=await open(browser,ADMIN,'aal2','sb-xyicnwfwsmbfcputqrbn-auth-token',{width:1400,height:950}),O=o.page;O.setDefaultTimeout(8000);
+ await O.goto(site+'office/records.html#drivers');await O.getByRole('button',{name:'Add test driver'}).click();await O.getByLabel(/^Email/).fill('try@example.test');await O.getByRole('button',{name:'Create',exact:true}).click();await expect(O.locator('#p-alert')).toContainText('Test driver ready');await O.getByRole('link',{name:'Test One'}).click();await O.getByRole('button',{name:'Get sign-in code'}).click();await expect(O.locator('dialog[open]')).toContainText('123456');await O.getByRole('button',{name:'Done'}).click();
+ const page=await (await browser.newContext({viewport:{width:390,height:844}})).newPage();let sent;await page.route('**/auth/v1/verify**',r=>{sent=r.request().postDataJSON();return r.fulfill({status:403,headers:{'access-control-allow-origin':'*'},json:{code:'otp_expired',message:'x'}});});
+ await page.goto(site+'portal/');await page.getByLabel('Email address *').fill('Try@example.test');await page.getByRole('button',{name:'I already have a code'}).click();await page.getByLabel('Code *').fill('123 456');await page.getByRole('button',{name:'Sign in'}).click();await expect(page.locator('.p-status')).toContainText('did not work');expect(sent.token).toBe('123456');expect(sent.email).toBe('try@example.test');expect(o.errors).toEqual([]);
 });

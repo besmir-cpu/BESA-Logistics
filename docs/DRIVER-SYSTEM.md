@@ -24,7 +24,7 @@ Office: `/office/records.html` and `/office/payroll.html`. Drivers: `/portal/`.
 
 Not built: performance scores, automatic DVLA or right-to-work checks, importing drivers from SAM, moving money. Van checks stay in the existing van check app; drivers get a link.
 
-Test drivers: "Add test driver" on the Drivers page. They are marked TEST, use TEST- document numbers and are always left out of the bank file.
+Test drivers: "Add test driver" on the Drivers page. They are marked TEST, use TEST- document numbers and are always left out of the bank file. Until an email sender (SMTP) is set up in Supabase, use "Get sign-in code" on the test driver's page. Codes cannot be shown for real drivers.
 
 Different on purpose: no VAT pot (VAT is paid to the driver), pay shown at £137.70 a route without a van rental line. The £15 weekly admin fee is kept, and like SAM it is taken after the minimum wage check. A non-VAT driver gets a payment statement. A VAT-registered driver gets a self-billed VAT invoice, only with a current signed self-billing agreement and a verified VAT number.
 
