@@ -48,4 +48,6 @@ async function draw(){
  tidy();
 }
 addEventListener('besa:office-ready',draw);
+// On a slow connection the office can be ready before this file has arrived.
+if(window.besaOfficeReady)draw();
 addEventListener('besa:signed-out',()=>{turn++;clear();});
