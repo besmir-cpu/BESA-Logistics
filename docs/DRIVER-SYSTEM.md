@@ -28,6 +28,16 @@ Tables and rules: `20261225230000_dsp_operations.sql`. Entry points: `besa_dsp` 
 - **Damage**: a morning report goes to whoever had the van last before that day. A charge creates an approved deduction with the photo and the driver's explanation.
 - **Build pay**: worked days, trainee days, extras, lead pay and deductions, through the same calculation as the Amazon file. Trainee days are held until Amazon shows the ridealong once its file is loaded.
 - **Load from Google Sheets** (Rota page): pastes of the driver list, ROTA tab and Van Allocation tab. Always previewed. The sheets are never changed.
+- **Attendance**: Here, Late, No show or Cancelled on the day board. A no-show or a cancellation gives the van back and no longer counts, so the page shows the gap and who is on standby.
+- **Stops**: a driver whose right to work or licence has ended, or whose onboarding is not finished, cannot be given a shift or a van. An owner can allow one day with a reason, which is kept. More than six days in a row, across weeks, is shown on the rota and needs a reason to publish.
+- **Changes after publishing**: the driver sees a card until they confirm it, and the rota lists who has not seen theirs with a WhatsApp link.
+- **Start times**: the usual times, report place and office phone are in Settings; one day can differ (day board, Start times and note).
+- **Van history**: when a van comes off the road during the day, `besa_van_use` keeps who had it, so damage goes to the right person. Vans can be swapped in one step, and a past day (21 days) can be corrected with a reason.
+- **Amazon files** (`platform/amazon.mjs`, read in the browser): the weekly invoice PDF on Money, compared with the rota day by day, and the van payment Excel on Van costs, matched by VIN or registration. Loading the same file twice adds nothing.
+- **Van photos** are removed after 30 days, unless they are proof for a damage report. This runs when an office page is open.
+- **Coaching notes** are written on Performance or the driver page, and the driver confirms they have read them.
+- **Plan ahead**: 13 weeks of route targets against active drivers.
+- **Week numbers** follow Amazon: weeks start on Sunday, week 53 of 2026 is followed by week 1.
 - **Current drivers** (`existing`) skip the application questions; they still confirm details, bank, tax and documents and sign the agreements.
 - The built-in van photo check is used only when the van check link in Settings is empty. Before switching, add the 30-day photo clean-up.
 
@@ -92,7 +102,7 @@ Invoices, Load pay sheet. Paste the finished week from Google Sheets, or choose 
    Also check signed-in users cannot run functions they should not:
    `select p.oid::regprocedure from pg_proc p where p.pronamespace='public'::regnamespace and p.prosecdef and has_function_privilege('authenticated',p.oid,'execute');`
    Checked on the live database on 25 December 2026: every rule needs an administrator.
-4. Apply `20261225103000_document_log_mfa_payroll_drafts.sql`, `20261225120000_driver_platform.sql` and `20261225130000_driver_operations.sql` , `20261225140000_driver_extras.sql`, `20261225160000_driver_invites.sql`, `20261225180000_application_questions.sql`, `20261225200000_two_part_onboarding.sql` and `20261225210000_pay_sheet_invoices.sql`.
+4. Apply `20261225103000_document_log_mfa_payroll_drafts.sql`, `20261225120000_driver_platform.sql` and `20261225130000_driver_operations.sql` , `20261225140000_driver_extras.sql`, `20261225160000_driver_invites.sql`, `20261225180000_application_questions.sql`, `20261225200000_two_part_onboarding.sql` and `20261225210000_pay_sheet_invoices.sql`, `20261225230000_dsp_operations.sql` and `20261226120000_amazon_files.sql`.
 5. Deploy the functions `besa-candidate-intake`, `besa-driver-account`, `besa-driver-invite` and `besa-notify`.
 6. In Supabase: turn off public sign-ups, add `https://besalogistics.co.uk/portal/` as a redirect address, set up an email sender (SMTP), and put `{{ .Token }}` in the sign-in email so it contains the code.
 7. Deploy the website. In Settings, check the company details.
@@ -102,3 +112,7 @@ Invoices, Load pay sheet. Paste the finished week from Google Sheets, or choose 
 ## Tests
 
 `tests/database/platform.test.mjs` and `tests/platform.browser.spec.cjs` need `BESA_TEST_DB`, a blank Postgres prepared with `tests/database/prepare.sh`. Never point it at the live database.
+
+## Practice copy
+
+`/practice/` is the same office and driver pages with a database of made-up people inside the browser tab (PGlite). `practice/inside.js` runs first on each page, sends every database request to `practice/server.mjs` and gives the page its own storage, so the live database and real sign-ins are never touched. Everything is cleared when the tab closes. The database files come from `tests/database/stub.sql` and the same migrations, so a new migration must be added to `tests/database/prepare.sh`.

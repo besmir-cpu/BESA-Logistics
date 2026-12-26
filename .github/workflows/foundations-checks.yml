@@ -68,3 +68,4 @@ jobs:
           BESA_TEST_DB=postgres://postgres@127.0.0.1:5544/browser_test npx playwright test tests/platform.browser.spec.cjs --workers=1 --reporter=line
           npx playwright test tests/company-site-production.browser.spec.cjs --workers=1 --reporter=line
           npx playwright test tests/company-site-drivers.browser.spec.cjs --workers=1 --reporter=line
+          npx playwright test tests/practice.browser.spec.cjs --workers=1 --reporter=line

@@ -17,6 +17,7 @@
     "pdfjs-dist": "5.4.394"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@playwright/test": "1.58.2",
     "browserify": "17.0.1",
     "create-hash": "1.2.0",

@@ -4,7 +4,12 @@ import {readDate,parseTable} from '../payroll/import.mjs';
 export const CODES={C1:['C1','Cycle 1','c1'],C2:['C2','Cycle 2','c2'],EW:['EW','EW','ew'],RA:['RA','Ridealong mentor','ra'],RT:['RT','Ridealong trainee','ra'],SB:['SB','Standby','sb'],H:['H','Holiday','h'],R:['R','Rest','r'],OFFICE:['Office','Office','o'],SWEEPER:['Sweep','Sweeper','o'],BRISTOL:['Bristol','Bristol','o'],GARAGE:['Garage','Garage','o']};
 export const WORK=['C1','C2','EW','RA','RT','OFFICE','SWEEPER','BRISTOL','GARAGE'],VAN=['C1','C2','EW','RA','SWEEPER','BRISTOL'],CYCLE1=['C1','RA','EW'];
 export const works=c=>WORK.includes(c),needsVan=c=>VAN.includes(c);
-export function dayCount(shifts){const n=f=>shifts.filter(f).length;return {c1:n(s=>CYCLE1.includes(s.code)),c2:n(s=>s.code==='C2'),sb:n(s=>s.code==='SB'),noVan:n(s=>needsVan(s.code)&&!s.v),no:n(s=>s.reply==='Declined')};}
+// A no-show or a cancellation is not in, so it never counts.
+export const isIn=s=>!['No show','Cancelled'].includes(s.outcome);
+export function dayCount(all){const shifts=all.filter(isIn),n=f=>shifts.filter(f).length;return {c1:n(s=>CYCLE1.includes(s.code)),c2:n(s=>s.code==='C2'),sb:n(s=>s.code==='SB'),noVan:n(s=>needsVan(s.code)&&!s.v),no:n(s=>s.reply==='Declined'),here:n(s=>s.arrived)};}
+// The longest run of working days in a row that touches these days. Six is the most anyone should do.
+export const MOST_DAYS=6;
+export function longestRun(worked,days){const has=new Set(worked),next=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);let best=0;for(const d of days){if(!has.has(d))continue;let n=1;for(let x=next(d,-1);has.has(x)&&n<31;x=next(x,-1))n++;for(let x=next(d,1);has.has(x)&&n<31;x=next(x,1))n++;best=Math.max(best,n);}return best;}
 // What the office writes in the Google Sheet, in all its spellings.
 const ALIAS={C1:'C1','1C':'C1',C2:'C2','2C':'C2',EW:'EW',RA:'RA',RIDEALONG:'RA',SB:'SB',STANDBY:'SB',H:'H',HOLIDAY:'H',R:'R',RR:'R',REST:'R',OFF:'R',OFFICE:'OFFICE',SWEEPER:'SWEEPER',BRISTOL:'BRISTOL',GARAGE:'GARAGE',RT:'RT'};
 export const readCode=v=>ALIAS[String(v||'').toUpperCase().replace(/[\s.]/g,'')]||'';

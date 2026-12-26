@@ -1,3 +1,4 @@
+*,*::before,*::after{box-sizing:border-box}
 .p-shell{color:#192443;font-size:14.5px;line-height:1.5}.p-shell h1{font-size:28px;letter-spacing:-.6px;margin:0}.p-shell h2,.p-dialog h2{font-size:19px;margin:0 0 12px}
 .p-head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}.p-head p{margin:3px 0 0;color:#55637d}
 .p-card{background:#fff;border:1px solid #e1e7f2;border-radius:14px;padding:20px;margin-bottom:16px;min-width:0}
@@ -29,7 +30,7 @@
 @media(max-width:560px){.p-grid{gap:12px}}
 .p-dialog a.p-button,.p-shell a.p-button{display:inline-flex;align-items:center;font-weight:700;border-radius:9px;min-height:42px;padding:8px 15px;background:#4858d9;color:#fff;text-decoration:none}
 
-.p-shell a.p-plainlink{box-sizing:border-box;margin:0;display:inline-flex;align-items:center;font-weight:700;border-radius:9px;min-height:42px;padding:8px 15px;border:1px solid #c9d2e6;background:#fff;color:#2c3a8f;text-decoration:none}
+.p-dialog a.p-plainlink,.p-shell a.p-plainlink{box-sizing:border-box;margin:0;display:inline-flex;align-items:center;font-weight:700;border-radius:9px;min-height:42px;padding:8px 15px;border:1px solid #c9d2e6;background:#fff;color:#2c3a8f;text-decoration:none}
 .p-table small.warn,.rota small.warn{color:#a3261f}.p-kpis strong.bad{color:#b3261e}
 /* Rota: one row a driver, one tap a day */
 .cell{display:inline-flex;align-items:center;justify-content:center;min-width:52px;min-height:38px;padding:3px 8px;border-radius:7px;border:1px solid #dde3ef;background:#fff;color:#192443;font:700 13px 'DM Sans',sans-serif}
@@ -45,3 +46,24 @@
 .photos{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}.photos figure{margin:0}.photos figcaption{font-size:12.5px;color:#55637d;margin-top:3px}.p-shell .photos button,.p-dialog .photos button{width:132px;height:100px;padding:0;overflow:hidden;border-radius:9px;background:#eef1f7;color:#55637d;font-weight:600}.photos img{width:100%;height:100%;object-fit:cover;display:block}
 .p-dialog.photo{width:min(1100px,96vw)}.p-dialog.photo img{max-width:100%;max-height:78vh;display:block;margin:0 auto 14px}.p-dialog.wide{width:min(960px,96vw)}
 @media(max-width:560px){.rota th[scope=row],.rota thead th:first-child{min-width:112px;max-width:112px;padding:3px 7px;font-size:13px}.rota th small{display:block;margin:0}.p-shell .rota tbody button.cell{min-width:50px;padding:2px;font-size:12px}.photos .p-shell button{width:46%}.brush{top:56px}}
+
+/* Phones: a table row reads as a small card */
+@media(max-width:700px){
+ .p-table.cards{overflow:visible}.p-table.cards :is(table,tbody,tr,td){display:block;width:auto}.p-table.cards thead{display:none}
+ .p-table.cards tr{padding:12px 0;border-bottom:1px solid #dbe2f0}.p-table.cards tr:last-child{border:0}
+ .p-table.cards td{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;padding:4px 0;border:0;text-align:right!important;min-height:0}
+ .p-table.cards td::before{content:attr(data-label);color:#55637d;font-size:13px;font-weight:600;text-align:left}.p-table.cards td[data-label=""]::before{content:none}
+ .p-table.cards td:first-child{justify-content:flex-start;text-align:left!important;font-size:16px}.p-table.cards td:first-child::before{content:none}
+ .p-table.cards td:empty{display:none}.p-table.cards td small{width:100%;text-align:right}.p-table.cards td:first-child small{text-align:left}
+ .p-table.cards td .p-actions{flex:1 1 100%;justify-content:flex-start}.p-table.cards td:not([data-label=""]) .p-actions{justify-content:flex-end}
+}
+.p-alert ul{margin:6px 0 0;padding:0;list-style:none}.p-alert li{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:7px 0;border-top:1px solid #f3cdca}.p-alert li:first-child{border:0}.p-alert .p-actions{gap:8px}.p-alert.warn{background:#fff6df;border-color:#f0d79a;color:#5f4300}.p-alert.warn li{border-color:#f0dfb4}
+.p-shell :is(main,.p-card,.p-alert,.p-head,td,th,li) a:not(.p-button,.p-plainlink){color:#2f3fc0}.p-shell .p-alert a{color:inherit}
+.p-dialog a:not(.p-button,.p-plainlink),.p-shell .p-actions a:not(.p-button,.p-plainlink){color:#2f3fc0}
+.p-kpis button{border:0!important;background:none!important;padding:0!important;text-align:left}
+.p-table td select{min-width:112px}
+.print-list{display:none}
+@media print{body.list-printing{background:#fff}body.list-printing>*:not(.print-list){display:none!important}body.list-printing{padding:0!important}body.list-printing .print-list{display:block;color:#000;font:11pt 'DM Sans',Arial,sans-serif}.print-list h1{font-size:16pt;margin:0}.print-list p{margin:2pt 0 8pt}.print-list table{width:100%;border-collapse:collapse}.print-list th,.print-list td{border:1px solid #999;padding:3pt 5pt;text-align:left;font-size:10pt}.print-list tr{break-inside:avoid}.print-list thead{display:table-header-group}}
+.rota td.days small{display:block;margin:0;font-weight:700;line-height:1.1}
+.p-table tr.later{display:none!important}
+@media(max-width:700px){.p-table.cards tr.gone{opacity:.7}}

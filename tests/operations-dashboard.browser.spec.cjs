@@ -84,7 +84,7 @@ test('empty fleet is clear and non-administrators cannot open records',async({pa
  await expect(page.locator('#upcoming-list')).toContainText('No vehicles recorded yet');
  await page.locator('#signout-button').click();
  await openWorkspace(page,{admin:false});
- await expect(page.locator('#setup-description')).toContainText('does not have administrator access');
+ await expect(page.locator('#setup-description')).toContainText('cannot use the office');
  await expect(page.locator('#data-content')).toBeHidden();
  await expect(page.locator('#primary-add')).toBeDisabled();
 });
