@@ -6,6 +6,7 @@ const checks=[
  ['https://besalogistics.co.uk/office/platform/rota.js',text=>assert.match(text,/Publish to drivers/)],
  ['https://besalogistics.co.uk/office/operations/draft-state.mjs',text=>assert.match(text,/assertCurrent/)],
  ['https://besalogistics.co.uk/office/operations/draft-controls.mjs?v=2',text=>assert.match(text,/acceptDraftVersion/)],
+ ['https://besalogistics.co.uk/office/platform/amazon.mjs',text=>assert.match(text,/readAmazonInvoice/)],
  ['https://besalogistics.co.uk/onboarding/',text=>assert.match(text,/This form has moved/)]
 ];
 for(let attempt=1;attempt<=18;attempt++){

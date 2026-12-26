@@ -14,7 +14,8 @@ export const time=v=>v?new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'sho
 export const addDays=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
 export const ukToday=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date());
 export const sunday=d=>addDays(d,-new Date(d+'T00:00:00Z').getUTCDay());
-export const weekNo=s=>{const y=Number(s.slice(0,4)),jan=new Date(Date.UTC(y,0,1)),first=jan.getTime()-jan.getUTCDay()*86400000;return 1+Math.round((Date.parse(s+'T00:00:00Z')-first)/604800000);};
+// Amazon's week number. Weeks start on Sunday; the number is the ISO week of the Monday in it, so 53 is followed by 1.
+export const weekNo=s=>{const thu=new Date(Date.parse(s+'T00:00:00Z')+4*86400000),jan=Date.UTC(thu.getUTCFullYear(),0,1);return 1+Math.floor((thu.getTime()-jan)/604800000);};
 export const week=s=>'Week '+weekNo(s)+' · '+day(s)+' to '+day(addDays(s,6));
 export const toPence=v=>{const t=String(v).replace(/[£,\s]/g,'');if(!/^\d+(\.\d{1,2})?$/.test(t))throw Error('Enter an amount such as 45.00');return Math.round(Number(t)*100);};
 export const FILES={'passport-cover':'Passport cover','passport-page':'Passport photo page','right-to-work':'Right to work document','licence-front':'Licence front','licence-back':'Licence back','selfie':'Selfie','dvla-check':'DVLA check result','proof-of-address':'Proof of address','proof-of-ni':'Proof of National Insurance number','courier-insurance':'Courier insurance','toxicology':'Toxicology result','background':'Background check','induction':'Induction record','deduction-evidence':'Deduction evidence','incident':'Incident photo','other':'Other document'};
@@ -41,6 +42,17 @@ export function ask(title,fields,button,submit,note){
  const form=formBox(fields,button,async v=>{await submit(v);box.close();});
  form.querySelector('.p-actions').append(h('button',{type:'button',class:'p-plain',onclick:()=>box.close()},'Cancel'));
  box.append(h('h2',{},title),note?h('p',{class:'p-note'},note):'',form);box.addEventListener('close',()=>box.remove());document.body.append(box);box.showModal();
+}
+// Some steps need a reason before the database accepts them. Asks for it and tries again.
+export async function withReason(task,title='Why?'){
+ try{return await task('');}catch(e){const m=/^Needs a reason: (.+)$/.exec(e.message);if(!m)throw e;
+  return new Promise((done,stop)=>{let ok=false;ask(title,[{name:'reason',label:'Reason',type:'textarea',required:true,max:300}],'Save with this reason',async v=>{const r=await task(v.reason);ok=true;done(r);},m[1].replace(/^./,c=>c.toUpperCase())+'. Your reason is kept on record.');document.body.lastElementChild.addEventListener('close',()=>{if(!ok)stop(Error('Nothing was changed.'));});});}
+}
+export async function copyText(text,button){try{await navigator.clipboard.writeText(text);if(button){const was=button.textContent;button.textContent='Copied';setTimeout(()=>{button.textContent=was;},2000);}return true;}catch{return false;}}
+// Prints one plain list and nothing else on the page.
+export function printList(title,sub,heads,rows){
+ document.querySelector('.print-list')?.remove();const box=h('section',{class:'print-list'},h('h1',{},title),h('p',{},sub),h('table',{},h('thead',{},h('tr',{},heads.map(t=>h('th',{},t)))),h('tbody',{},rows.map(r=>h('tr',{},r.map(c=>h('td',{},c)))))));document.body.append(box);
+ document.body.classList.add('list-printing');addEventListener('afterprint',()=>{document.body.classList.remove('list-printing');box.remove();},{once:true});print();
 }
 // Phone photos are resized in the browser so they stay under the upload limit.
 export async function prepare(file,widest=2400,quality=.88){

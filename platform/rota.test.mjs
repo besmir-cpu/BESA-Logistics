@@ -29,5 +29,12 @@ test('a week on the rota becomes the right pay',()=>{
 test('Amazon and the rota are compared by day',()=>{
  const data={...base,shifts:[shift(A,days[0],'C1'),shift(B,days[0],'C2')]},x=compareAmazon({week,data,amazon:{days:[{driver:'Alex Sample',date:days[0]},{driver:'Casey Other',date:days[0]},{driver:'Mystery Person',date:days[0]}]}});
  assert.deepEqual([x.onlyRota.map(r=>r.name),x.onlyAmazon.map(r=>r.name),x.unknown],[['Billie Sample'],['Casey Other'],['Mystery Person']]);assert.deepEqual(compareAmazon({week,data,amazon:{days:[{driver:'A',date:'2026-12-20'}]}}).wrongWeek,['2026-12-20']);
- assert.deepEqual(dayCount([{code:'C1'},{code:'RA',v:'1'},{code:'C2',reply:'Declined'},{code:'SB'}]),{c1:2,c2:1,sb:1,noVan:2,no:1});
+ assert.deepEqual(dayCount([{code:'C1'},{code:'RA',v:'1'},{code:'C2',reply:'Declined'},{code:'SB'}]),{c1:2,c2:1,sb:1,noVan:2,no:1,here:0});
+});
+
+test('a no-show is not counted, long runs are found across weeks, and week numbers follow Amazon',async()=>{
+ const {dayCount,longestRun}=await import('./rota.mjs'),{weekNo}=await import('./ui.mjs');
+ assert.deepEqual((({c1,noVan})=>({c1,noVan}))(dayCount([{code:'C1',v:1},{code:'C1',outcome:'No show'},{code:'C2',v:2}])),{c1:1,noVan:0});
+ assert.equal(longestRun(['2027-01-01','2027-01-02','2027-01-03','2027-01-04','2027-01-05','2027-01-06','2027-01-07'],['2027-01-03']),7);assert.equal(longestRun(['2027-01-01','2027-01-03'],['2027-01-03']),1);
+ assert.deepEqual(['2026-07-26','2026-12-13','2026-12-20','2026-12-27','2027-01-03','2027-12-26','2028-01-02'].map(weekNo),[31,51,52,53,1,52,1]);
 });

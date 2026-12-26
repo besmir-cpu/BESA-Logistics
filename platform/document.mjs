@@ -11,7 +11,7 @@ export function paymentDocument(i,{evidence}={}){
   h('div',{class:'doc-parties'},h('div',{},h('small',{},'Driver'),h('strong',{},s.name),s.address&&h('p',{},s.address),s.reference&&h('p',{},'Ref '+s.reference),isVat&&s.vat_number&&h('p',{},'VAT GB'+s.vat_number)),h('div',{},h('small',{},'Paid by'),h('strong',{},c.name),c.address&&h('p',{},c.address),isVat&&c.vat_number&&h('p',{},'VAT '+c.vat_number))),
   table('Earnings',income,false),taken.length?table('Deductions',taken,true):'',
   h('div',{class:'doc-sum'},sum('Earnings',pounds(i.income)),isVat&&sum('VAT at 20%',pounds(i.vat)),i.deducted>0&&sum('Deductions','-'+pounds(i.deducted)),i.admin_fee>0&&sum('Admin fee','-'+pounds(i.admin_fee)),sum('Total to you',pounds(i.payable),true),i.paid>0&&sum('Paid',pounds(i.paid)),i.paid>0&&i.paid<i.payable&&sum('Still to pay',pounds(i.payable-i.paid))),
-  isVat?h('p',{class:'doc-foot'},'The VAT shown is your output tax due to HMRC.'):h('p',{class:'doc-foot'},'Prepared by BESA Logistics Ltd for self-employed work. No VAT is charged. You are responsible for your own tax and National Insurance.'),
+  isVat?h('p',{class:'doc-foot'},'The VAT shown is your output tax due to HMRC.'):h('p',{class:'doc-foot'},'Prepared by '+c.name+' for self-employed work. No VAT is charged. You are responsible for your own tax and National Insurance.'),
   i.status==='Void'?h('p',{class:'doc-void'},'VOID'+(i.void_reason?': '+i.void_reason:'')):'');
 }
 export function printDocument(){document.body.classList.add('doc-printing');window.addEventListener('afterprint',()=>document.body.classList.remove('doc-printing'),{once:true});window.print();}

@@ -257,7 +257,7 @@
       const email = state.session.user.email.toLowerCase();
       const { data: admins, error: adminError } = await window.besaClient.from('besa_admins').select('email').eq('email', email);
       if (adminError) throw adminError;
-      if (!admins.length) throw new Error('This account does not have administrator access. Sign in with besmir@besalogistics.org.');
+      if (!admins.length) throw new Error('This account cannot use the office. Ask an owner to add it.');
       const [vehicles, activityResult] = await Promise.all([
         allRows('besa_vehicles', 'registration'),
         window.besaClient.from('besa_activity').select('*').order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100)
@@ -305,6 +305,9 @@
     ['tax_status', 'Tax date status', 'text', false, { calculated: true }],
     ['action_required', 'Action required', 'text', false, { calculated: true }]
   ];
+  // The names above are kept because saved records use them. People see these.
+  const plainNames = { registration: 'Registration', vin: 'VIN', mot_due: 'MOT due', tax_due: 'Road tax due (or SORN)', deployment_date: 'Joined the fleet on', tenure: 'Months in the fleet', deployment_mileage: 'Mileage when it joined', deployment_difference: 'Miles since it joined', spare_key: 'Do you have a spare key?', status: 'Status', mileage_reading_date: 'Date of that mileage', service_interval_miles: 'Service every (miles)', service_interval_months: 'Service every (months)', insurance_due: 'Insurance renewal', tax_status: 'Road tax', action_required: 'What to do' };
+  const basicFields = ['registration', 'status', 'ownership', 'vin', 'mot_due', 'tax_due', 'insurance_due', 'service_due', 'current_mileage', 'notes'];
   const storedVehicleFields = new Set(['registration', 'ownership', 'vin', 'mot_due', 'tax_due', 'insurance_due', 'current_mileage', 'last_service_date', 'last_service_mileage', 'notes', 'status', 'service_due', 'service_due_mileage']);
   const sheetDate = value => {
     if (!value) return null;
@@ -359,7 +362,7 @@
     const taxDate = sheetDate(v.tax_due);
     v.tax_status = v.status === 'SORN' || String(v.tax_due).trim().toUpperCase() === 'SORN' ? 'SORN' : !taxDate ? 'Missing tax date' : days(taxDate) < 0 ? 'Past date - verify' : days(taxDate) <= 30 ? 'Due within 30 days' : 'Future date';
     const urgent = v.service_status === 'Check data' || (typeof v.days_until_mot === 'number' && v.days_until_mot < 0) || v.tax_status === 'Past date - verify' || v.service_status === 'Overdue';
-    const incomplete = v.status === 'Needs review' || ['Missing service data', 'Missing service intervals'].includes(v.service_status) || !v.mileage_reading_date || v.days_until_mot === 'Missing MOT date' || v.tax_status === 'Missing tax date';
+    const incomplete = v.status === 'Needs review' || (!v.service_due && v.service_due_mileage == null && !v.last_service_date) || v.days_until_mot === 'Missing MOT date' || v.tax_status === 'Missing tax date';
     const due = v.service_status === 'Due soon' || (typeof v.days_until_mot === 'number' && v.days_until_mot <= 30) || v.tax_status === 'Due within 30 days' || (v.mileage_reading_date && days(v.mileage_reading_date) < -7);
     v.action_required = notInService ? 'Not in service' : urgent ? 'Urgent review' : incomplete ? 'Complete data' : due ? 'Due soon / update reading' : 'OK';
     return v;
@@ -401,7 +404,7 @@
     const fields = vehicleFields;
     $('dialog-title').textContent = `${record ? 'Edit' : 'Add'} ${type}`;
     $('save-record').textContent = `Save ${type}`; $('form-status').textContent = ''; $('form-status').classList.remove('error');
-    $('form-fields').innerHTML = fields.map(([field, label, inputType, required, opts = {}]) => {
+    const parts = Object.fromEntries(fields.map(([field, label, inputType, required, opts = {}]) => {
       const value = (sheetValues(record)[field] ?? record?.[field]) ?? (field === 'status' ? 'Onboarding' : '');
       let control;
       if (inputType === 'select') control = `<select id="field-${field}" name="${field}" ${required ? 'required' : ''}>${opts.options.map(option => {
@@ -410,8 +413,10 @@
       }).join('')}</select>`;
       else if (inputType === 'textarea') control = `<textarea id="field-${field}" name="${field}" maxlength="5000">${escape(value)}</textarea>`;
       else control = `<input id="field-${field}" name="${field}" type="${inputType}" value="${escape(value)}" ${required ? 'required' : ''} ${opts.calculated ? 'readonly aria-readonly="true"' : ''} ${inputType === 'number' ? 'min="0" max="9999999" step="1"' : ''} ${inputType === 'date' ? 'min="1950-01-01" max="2100-12-31"' : ''} ${opts.maxlength ? `maxlength="${opts.maxlength}"` : ''} ${['text', 'email', 'tel'].includes(inputType) && !opts.maxlength ? 'maxlength="254"' : ''} ${opts.placeholder ? `placeholder="${escape(opts.placeholder)}"` : ''}>`;
-      return `<label ${opts.wide ? 'class="wide"' : ''} for="field-${field}">${escape(label)}${required ? ' *' : ''}${control}${opts.calculated ? '<span class="form-hint">Calculated automatically</span>' : ''}${field === 'status' ? '<span class="form-hint">Use Archived to remove this record from daily views while keeping its history.</span>' : ''}</label>`;
-    }).join('');
+      return [field, `<label ${opts.wide ? 'class="wide"' : ''} for="field-${field}">${escape(plainNames[field] || label)}${required ? ' *' : ''}${control}${opts.calculated ? '<span class="form-hint">Calculated automatically</span>' : ''}${field === 'status' ? '<span class="form-hint">Use Archived to remove this record from daily views while keeping its history.</span>' : ''}</label>`];
+    }));
+    const rest = fields.filter(f => !basicFields.includes(f[0])), group = (title, list) => `<details class="wide form-more"><summary>${title}</summary><div>${list.map(f => parts[f[0]]).join('')}</div></details>`;
+    $('form-fields').innerHTML = basicFields.map(f => parts[f]).join('') + group('Service, mileage and keys', rest.filter(f => !f[4]?.calculated)) + group('Worked out for you', rest.filter(f => f[4]?.calculated));
     $('record-dialog').classList.toggle('vehicle-dialog', type === 'vehicle');
     state.edit.initial = formFingerprint();
     $('record-dialog').showModal();

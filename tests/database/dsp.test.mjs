@@ -61,8 +61,42 @@ test('rota, vans, damage, pay and money on a real database',{skip:!url},async t=
   await office('invoices.create',{week_start:w,invoices:[{driver_id:B,minimum:0,lines:[{kind:'income',description:'Days',quantity:1,rate:13770}]}]});await dsp('money.save',{week_start:w,amazon:50000,routes:1});const m=(await dsp('money')).find(x=>x.week_start===w);assert.deepEqual([m.amazon,m.pay,m.routes],[50000,13770,1]);
   await dsp('cost.save',{vehicle_id:v1,provider:'Lease Co',lease:45000,amazon:50000});assert.equal((await dsp('costs')).find(x=>x.id===v1).lease,45000);
  });
+ await t.test('Amazon files: invoice detail, van payments once, matching, prices and old photos',async()=>{
+  const w=sun(add(today,-2));await dsp('money.save',{week_start:w,amazon:60000,routes:1,ridealongs:0,detail:{number:'INV-1',days:{[w]:{route:1}}}});let m=(await dsp('money')).find(x=>x.week_start===w);assert.equal(m.detail.number,'INV-1');assert.ok(Object.values(m.daily).some(x=>x.routes>=1));
+  await dsp('money.save',{week_start:w,amazon:60000});assert.equal((await dsp('money')).find(x=>x.week_start===w).detail,null);
+  const month=today.slice(0,7)+'-01',rows=[{month,vin:'VINAAA00000000001',reg:'AA11AAA',pence:128000,rate:128000,note:'Prepayment',invoice:''},{month,vin:'VINZZZ00000000009',reg:'',pence:84800,rate:159000,note:'Part month',invoice:'INV-9'}];
+  assert.deepEqual(await dsp('vanpay.save',{rows}),{added:2,already:0});assert.deepEqual(await dsp('vanpay.save',{rows}),{added:0,already:2});
+  let c=await dsp('vancosts');assert.equal(c.month,month);const a=c.vans.find(v=>v.id===v1);assert.deepEqual([a.paid,a.amazon,a.lease,a.vin],[128000,128000,45000,'VINAAA00000000001']);assert.equal(c.unknown.length,1);
+  await dsp('vanpay.link',{vin:'VINZZZ00000000009',vehicle_id:v2});c=await dsp('vancosts',{day:today});assert.equal(c.unknown.length,0);const b=c.vans.find(v=>v.id===v2);assert.deepEqual([b.paid,b.amazon,b.lease],[84800,159000,null]);
+  await dsp('price.save',{part:'Test part',pence:900});await dsp('price.remove',{part:'Test part'});assert.equal((await dsp('prices')).some(p=>p.part==='Test part'),false);
+  const before=(await db.query("insert into besa_van_checks(driver_id,vehicle_id,day,photos) values($1,$2,$3,'[{\"side\":\"Front\",\"path\":\"old.jpg\"}]') returning id",[A,v3,add(today,-40)])).rows[0].id;
+  const old=await dsp('checks.old');assert.deepEqual(old,[{id:before,paths:['old.jpg']}]);await dsp('checks.cleared',{ids:[before]});assert.equal((await dsp('checks.old')).length,0);
+ });
+ await t.test('a no-show is not in, swaps are one step, and past days can be corrected',async()=>{
+  const D=add(today,-1);for(const d of [A,B])await dsp('shift.set',{driver_id:d,day:today,code:'C1'});await dsp('van.set',{driver_id:A,day:today,vehicle_id:v1});await dsp('van.set',{driver_id:B,day:today,vehicle_id:v2});
+  await no(dsp('van.set',{driver_id:A,day:today,vehicle_id:v2}),/already with Billie/);await dsp('van.set',{driver_id:A,day:today,vehicle_id:v2,swap:true});let x=await dsp('today',{day:today});const at=d=>x.shifts.find(s=>s.d===d);assert.deepEqual([at(A).v,at(B).v],[v2,v1]);
+  await dsp('outcome.set',{driver_id:A,day:today,outcome:'Here'});x=await dsp('today',{day:today});assert.match(at(A).arrived,/^\d\d:\d\d$/);await dsp('outcome.set',{driver_id:A,day:today,outcome:'No show'});x=await dsp('today',{day:today});assert.equal(at(A).outcome,'No show');assert.equal(at(A).v,null);assert.ok(x.free.some(v=>v.id===v2));assert.deepEqual(await dsp('vans.fill',{day:today}),{filled:0,short:0});
+  const seen=await dsp('attendance',{driver_id:A});assert.equal(seen.missed[0].outcome,'No show');await dsp('outcome.set',{driver_id:A,day:today,outcome:''});
+  await dsp('shift.set',{driver_id:A,day:D,code:'C1'});await no(dsp('van.set',{driver_id:A,day:D,vehicle_id:v2}),/Needs a reason/);await dsp('van.set',{driver_id:A,day:D,vehicle_id:v2,reason:'Took the wrong van'});
+  const j=await dsp('job.open',{vehicle_id:v1,reason:'Puncture'});assert.equal(j.driver,'Billie Sample');await dsp('job.save',{id:(await dsp('fleet')).find(v=>v.id===v1).job.id,stage:'At the garage',reason:'Puncture',garage:'G'});assert.equal((await dsp('van',{vehicle_id:v1})).days.find(d=>d.day===today).d,B);await dsp('job.close',{id:(await dsp('fleet')).find(v=>v.id===v1).job.id});
+ });
+ await t.test('someone with an ended document cannot be rostered without an owner’s reason',async()=>{
+  const day=add(today,9);await db.query("insert into besa_driver_checks(driver_id,kind,status,method,expires_on,decided_by,decided_at) values($1,'licence','Approved','DVLA check code',$2,$3,now()) on conflict(driver_id,kind) do update set status='Approved',expires_on=excluded.expires_on",[C,add(today,-1),ADMIN]);
+  await no(dsp('shift.set',{driver_id:C,day,code:'C1'}),/Needs a reason: Licence ended/);assert.deepEqual(await dsp('shift.many',{items:[{d:C,day,code:'C1'},{d:B,day,code:'C1'}]}),{saved:1,left_out:['Casey Sample']});
+  await dsp('shift.set',{driver_id:C,day,code:'C1',reason:'Renewal seen, waiting for card'});const s=(await dsp('today',{day})).shifts.find(q=>q.d===C);assert.match(s.allowed,/Renewal/);assert.match(s.stop,/Licence/);await dsp('shift.set',{driver_id:C,day,code:'H'});await db.query('delete from besa_driver_checks where driver_id=$1',[C]);
+ });
+ await t.test('drivers see times, changes and coaching; leavers come off the rota',async()=>{
+  const day=add(sun(today),8);await dsp('work.save',{phone:'01622 000000',place:'Test depot',c1:'10:20',c2:'14:00'});await dsp('shift.set',{driver_id:A,day,code:'C1'});await dsp('rota.publish',{week_start:sun(day)});await dsp('day.save',{days:[day],c1_time:'10:50',note:'Bank holiday'});
+  let h=await mine('home');const s=h.shifts.find(q=>q.day===day);assert.deepEqual([s.time,s.day_note,h.place,h.phone],['10:50','Bank holiday','Test depot','01622 000000']);assert.equal(h.changes.some(c=>c.day===day),false);
+  await dsp('shift.set',{driver_id:A,day,code:'SB'});h=await mine('home');assert.equal(h.changes.find(c=>c.day===day).code,'SB');assert.ok((await dsp('rota',{from:day,to:day})).unseen.some(u=>u.d===A));await mine('changes.seen');assert.equal((await mine('home')).changes.length,0);
+  await dsp('coach.add',{driver_id:A,topic:'Safe driving',body:'Slow down near schools'});const [c]=(await mine('home')).coaching;assert.equal(c.seen_at,null);await mine('coach.seen',{id:c.id});assert.ok((await dsp('coach.list',{driver_id:A}))[0].seen_at);
+  assert.equal((await mine('unavailable.add',{from:day,to:day})).booked,1);assert.ok((await dsp('clashes')).some(q=>q.d===A));
+  await as(ADMIN,'aal2','besa_operations','announcement.add',{title:'Just for Billie',body:'Hello',must_confirm:true,to:[B],to_name:'Billie'});const news=async u=>(await as(u,'aal1','besa_driver_operations','home')).announcements.map(q=>q.title);assert.ok((await news(U2)).includes('Just for Billie'));assert.ok(!(await news(U)).includes('Just for Billie'));
+  const l=await dsp('leaving',{driver_id:B});assert.ok(l.shifts.length);await office('driver.offboard',{driver_id:B,reason:'Test leaver'});assert.equal((await dsp('leaving',{driver_id:B})).shifts.length,0);for(const q of ['activity','plan','repairs'])assert.ok(await dsp(q));assert.ok((await dsp('rota.export',{from:today,to:today})).length);
+  await dsp('money.save',{week_start:sun(today),amazon:100});assert.equal((await dsp('money'))[0].routes,null);
+ });
  await t.test('office roles still apply',async()=>{
   const S='22222222-2222-4222-8222-222222222222';await db.query("insert into besa_admins(email,user_id) values('other@example.test',$1) on conflict do nothing",[S]);await office('staff.role',{user_id:S,role:'Operations'});
-  await dsp('shift.set',{driver_id:A,day:add(today,3),code:'C1'},S);for(const x of ['pay','money','costs','damage.decide'])await no(dsp(x,{week_start:sun(today)},S),/role/);await no(dsp('drivers.import',{rows:[]},S),/role/);await no(dsp('driver.set',{driver_id:A,lead_pay:5},S),/role/);
+  await dsp('shift.set',{driver_id:A,day:add(today,3),code:'C1'},S);for(const x of ['pay','money','costs','vancosts','damage.decide','price.remove'])await no(dsp(x,{week_start:sun(today)},S),/role/);await no(dsp('drivers.import',{rows:[]},S),/role/);await no(dsp('driver.set',{driver_id:A,lead_pay:5},S),/role/);
  });
 });

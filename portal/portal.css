@@ -24,3 +24,5 @@ h3{font-size:17px;margin:18px 0 6px}.steps{display:flex;gap:5px;margin:2px 0 10p
 .dayrow{display:flex;justify-content:space-between;gap:12px;align-items:center}.dayrow small{display:block}
 @media(max-width:420px){nav a{font-size:12.5px}}
 a.p-button{display:inline-flex;align-items:center;font-weight:700;border-radius:9px;min-height:46px;padding:8px 16px;background:#4858d9;color:#fff;text-decoration:none}
+
+.p-card.stop{border:2px solid #cf3b32;background:#fff4f3}.p-card.stop h2{color:#8f1f18}a.p-button.danger{background:#b3261e;border-color:#b3261e}

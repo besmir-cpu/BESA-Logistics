@@ -56,3 +56,11 @@ for (const heroImage of ['besa-prime-van-front.jpg', 'besa-prime-van-front-768.j
   if (!existsSync(`${output}/images/${heroImage}`)) throw Error(`Missing homepage hero image: ${heroImage}`);
 }
 console.log(`Production website built at ${output}; company, office and onboarding served directly by Netlify.`);
+// The practice copy: the same office and driver pages, with a small database of made-up people inside the browser.
+const practice=resolve(output,'practice'),pglite='node_modules/@electric-sql/pglite/dist';mkdirSync(resolve(practice,'db'),{recursive:true});
+for(const name of ['index.html','practice.mjs','practice.css','server.mjs','seed.mjs','inside.js'])cpSync('practice/'+name,resolve(practice,name));
+for(const name of readdirSync(pglite))if(/^(pglite\.(wasm|data)|initdb\.wasm|index\.js|chunk-[A-Z0-9]+\.js)$/.test(name))cpSync(pglite+'/'+name,resolve(practice,'db',name));
+cpSync('node_modules/@electric-sql/pglite/LICENSE',resolve(practice,'db/LICENSE'));
+for(const folder of ['office','portal']){cpSync(resolve(output,folder),resolve(practice,folder),{recursive:true});for(const name of readdirSync(resolve(practice,folder)))if(name.endsWith('.html')){const file=resolve(practice,folder,name);writeFileSync(file,readFileSync(file,'utf8').replace('<head>','<head><script src="/practice/inside.js"></script>'));}}
+const steps=readFileSync('tests/database/prepare.sh','utf8').match(/migrations\/\{([^}]+)\}/)[1].split(',');
+writeFileSync(resolve(practice,'platform.sql'),[readFileSync('tests/database/stub.sql','utf8'),...steps.flatMap(s=>readdirSync('supabase/migrations').filter(f=>f.startsWith(s)).map(f=>readFileSync('supabase/migrations/'+f,'utf8')))].join('\n'));
