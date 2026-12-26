@@ -266,6 +266,7 @@
       if (generation !== state.generation) return false;
       state.vehicles = vehicles; state.activity = activityResult.data;
       setReady(true); render();
+      window.besaOfficeReady = true;
       window.dispatchEvent(new Event('besa:office-ready'));
       $('last-updated').textContent = 'Last refreshed ' + formatTime(new Date().toISOString()) + ' UK';
       window.dispatchEvent(new CustomEvent('besa:load-metric',{detail:{
@@ -604,7 +605,8 @@
     $('account-email').textContent = session?.user?.email || '';
     if (!session || oldId !== session.user.id) {
       if ($('set-password-dialog').open) closePasswordDialog();
-      window.dispatchEvent(new Event('besa:signed-out'));
+      window.besaOfficeReady = false;
+    window.dispatchEvent(new Event('besa:signed-out'));
       ++state.generation; state.vehicles = []; state.activity = []; setReady(false); showMessage('');
       if ($('record-dialog').open) $('record-dialog').close(); state.edit = null;
     }
